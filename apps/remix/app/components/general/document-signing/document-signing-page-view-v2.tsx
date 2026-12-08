@@ -1,26 +1,10 @@
 import { useCurrentEnvelopeRender } from '@documenso/lib/client-only/providers/envelope-render-provider';
 import { SOURCE_CODE_URL } from '@documenso/lib/constants/app';
 import { PDF_VIEWER_ERROR_MESSAGES } from '@documenso/lib/constants/pdf-viewer-i18n';
-import { mapSecondaryIdToDocumentId } from '@documenso/lib/utils/envelope';
-import { cn } from '@documenso/ui/lib/utils';
-import { Button } from '@documenso/ui/primitives/button';
-import { Separator } from '@documenso/ui/primitives/separator';
-import { Plural, Trans, useLingui } from '@lingui/react/macro';
-import { EnvelopeType, RecipientRole } from '@prisma/client';
-import { motion } from 'framer-motion';
-import {
-  ArrowLeftIcon,
-  BanIcon,
-  DownloadCloudIcon,
-  PanelLeftCloseIcon,
-  PanelLeftOpenIcon,
-  PaperclipIcon,
-} from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router';
-import { match } from 'ts-pattern';
+import { Plural, Trans } from '@lingui/react/macro';
+import { RecipientRole } from '@prisma/client';
+import { useMemo, useRef } from 'react';
 
-import { EnvelopeDownloadDialog } from '~/components/dialogs/envelope-download-dialog';
 import { SignFieldCheckboxDialog } from '~/components/dialogs/sign-field-checkbox-dialog';
 import { SignFieldDropdownDialog } from '~/components/dialogs/sign-field-dropdown-dialog';
 import { SignFieldEmailDialog } from '~/components/dialogs/sign-field-email-dialog';
@@ -35,12 +19,11 @@ import { EnvelopePdfViewer } from '~/components/general/pdf-viewer/envelope-pdf-
 import { PublicLegalLinks } from '~/components/general/public-legal-links';
 
 import { BrandingLogo } from '../branding-logo';
-import { DocumentSigningAttachmentsPopover } from '../document-signing/document-signing-attachments-popover';
 import { EnvelopeItemSelector } from '../envelope-editor/envelope-file-selector';
 import EnvelopeSignerForm from '../envelope-signing/envelope-signer-form';
 import { EnvelopeSignerHeader } from '../envelope-signing/envelope-signer-header';
+import { DocumentSigningDisclosure } from './document-signing-disclosure';
 import { DocumentSigningMobileWidget } from './document-signing-mobile-widget';
-import { DocumentSigningRejectDialog } from './document-signing-reject-dialog';
 import { useRequiredEnvelopeSigningContext } from './envelope-signing-provider';
 
 export const DocumentSigningPageViewV2 = () => {
@@ -48,25 +31,10 @@ export const DocumentSigningPageViewV2 = () => {
 
   const scrollableContainerRef = useRef<HTMLDivElement>(null);
 
-  const {
-    isDirectTemplate,
-    envelope,
-    recipient,
-    recipientFields,
-    recipientFieldsRemaining,
-    requiredRecipientFields,
-    selectedAssistantRecipientFields,
-  } = useRequiredEnvelopeSigningContext();
+  const { recipient, recipientFields, recipientFieldsRemaining, selectedAssistantRecipientFields } =
+    useRequiredEnvelopeSigningContext();
 
-  const {
-    isEmbed = false,
-    allowDocumentRejection = true,
-    hidePoweredBy = true,
-    onDocumentRejected,
-  } = useEmbedSigningContext() || {};
-
-  const { t } = useLingui();
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const { isEmbed = false, hidePoweredBy = true } = useEmbedSigningContext() || {};
 
   /**
    * The total remaining fields remaining for the current recipient or selected assistant recipient.
@@ -96,157 +64,19 @@ export const DocumentSigningPageViewV2 = () => {
 
       {/* Main Content Area */}
       <div className="flex h-[calc(100vh-4rem)] w-screen">
-        {/* Left Section - Step Navigation */}
-        <div
-          className={cn(
-            'embed--DocumentWidgetContainer hidden flex-shrink-0 flex-col border-border border-r bg-background transition-[width] duration-300 lg:flex',
-            isSidebarCollapsed ? 'w-12' : 'w-80',
-          )}
-        >
-          {isSidebarCollapsed && (
-            <div className="flex justify-center pt-4">
-              <Button
-                variant="ghost"
-                className="h-7 w-7 p-0"
-                aria-label={t`Expand sidebar`}
-                onClick={() => setIsSidebarCollapsed(false)}
-              >
-                <PanelLeftOpenIcon className="h-4 w-4" />
-              </Button>
-            </div>
-          )}
-
-          <div className={cn('flex flex-1 flex-col overflow-hidden py-4', isSidebarCollapsed && 'invisible w-0')}>
+        {recipient.role === RecipientRole.ASSISTANT && (
+          <div className="embed--DocumentWidgetContainer hidden w-80 flex-shrink-0 flex-col border-border border-r bg-background py-4 lg:flex">
             <div className="px-4">
-              <h3 className="flex items-end justify-between font-semibold text-foreground text-sm">
-                {match(recipient.role)
-                  .with(RecipientRole.VIEWER, () => <Trans>View Document</Trans>)
-                  .with(RecipientRole.SIGNER, () => <Trans>Sign Document</Trans>)
-                  .with(RecipientRole.APPROVER, () => <Trans>Approve Document</Trans>)
-                  .with(RecipientRole.ASSISTANT, () => <Trans>Assist Document</Trans>)
-                  .otherwise(() => null)}
-
-                <div className="ml-2 flex items-center gap-1">
-                  <span className="rounded border bg-muted/50 px-2 py-0.5 text-muted-foreground text-xs">
-                    <Plural
-                      value={recipientFieldsRemaining.length}
-                      one="1 Field Remaining"
-                      other="# Fields Remaining"
-                    />
-                  </span>
-
-                  <Button
-                    variant="ghost"
-                    className="h-7 w-7 p-0"
-                    aria-label={t`Collapse sidebar`}
-                    onClick={() => setIsSidebarCollapsed(true)}
-                  >
-                    <PanelLeftCloseIcon className="h-4 w-4" />
-                  </Button>
-                </div>
+              <h3 className="font-semibold text-foreground text-sm">
+                <Trans>Assist Document</Trans>
               </h3>
 
-              <div className="relative my-4 h-[4px] rounded-md bg-muted">
-                <motion.div
-                  layout="size"
-                  layoutId="document-flow-container-step"
-                  className="absolute inset-y-0 left-0 bg-primary"
-                  style={{
-                    width: `${requiredRecipientFields.length === 0 ? 100 : 100 - (100 / requiredRecipientFields.length) * (recipientFieldsRemaining.length ?? 0)}%`,
-                  }}
-                />
-              </div>
-
-              <div className="embed--DocumentWidgetContent mt-6 space-y-3">
+              <div className="embed--DocumentWidgetContent mt-4 space-y-3">
                 <EnvelopeSignerForm />
               </div>
             </div>
-
-            <Separator className="my-6" />
-
-            {/* Quick Actions. */}
-            {!isDirectTemplate && (
-              <div className="embed--Actions space-y-3 px-4">
-                <h4 className="font-semibold text-foreground text-sm">
-                  <Trans>Actions</Trans>
-                </h4>
-
-                <DocumentSigningAttachmentsPopover
-                  envelopeId={envelope.id}
-                  token={recipient.token}
-                  trigger={
-                    <Button variant="ghost" size="sm" className="w-full justify-start">
-                      <PaperclipIcon className="mr-2 h-4 w-4" />
-                      <Trans>Attachments</Trans>
-                    </Button>
-                  }
-                />
-
-                <EnvelopeDownloadDialog
-                  envelopeId={envelope.id}
-                  envelopeStatus={envelope.status}
-                  envelopeItems={envelope.envelopeItems}
-                  token={recipient.token}
-                  trigger={
-                    <Button variant="ghost" size="sm" className="w-full justify-start">
-                      <DownloadCloudIcon className="mr-2 h-4 w-4" />
-                      <Trans>Download PDF</Trans>
-                    </Button>
-                  }
-                />
-
-                {envelope.type === EnvelopeType.DOCUMENT && allowDocumentRejection && (
-                  <DocumentSigningRejectDialog
-                    documentId={mapSecondaryIdToDocumentId(envelope.secondaryId)}
-                    token={recipient.token}
-                    onRejected={
-                      onDocumentRejected &&
-                      ((reason) =>
-                        onDocumentRejected({
-                          token: recipient.token,
-                          documentId: mapSecondaryIdToDocumentId(envelope.secondaryId),
-                          envelopeId: envelope.id,
-                          recipientId: recipient.id,
-                          reason,
-                        }))
-                    }
-                    trigger={
-                      <Button variant="ghost" size="sm" className="w-full justify-start hover:text-destructive">
-                        <BanIcon className="mr-2 h-4 w-4" />
-                        <Trans>Reject Document</Trans>
-                      </Button>
-                    }
-                  />
-                )}
-              </div>
-            )}
-
-            <div className="embed--DocumentWidgetFooter mt-auto">
-              {/* Footer of left sidebar. */}
-              {!isEmbed && (
-                <div className="px-4">
-                  <Button asChild variant="ghost" className="w-full justify-start">
-                    <Link to="/">
-                      <ArrowLeftIcon className="mr-2 h-4 w-4" />
-                      <Trans>Return</Trans>
-                    </Link>
-                  </Button>
-                </div>
-              )}
-
-              {!isEmbed && <PublicLegalLinks className="mt-4 justify-start px-4 pt-4" />}
-
-              <a
-                href={SOURCE_CODE_URL()}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-2 block px-4 pb-2 text-muted-foreground text-xs hover:text-foreground"
-              >
-                <Trans>Source code</Trans>
-              </a>
-            </div>
           </div>
-        </div>
+        )}
 
         <div className="embed--DocumentContainer min-w-0 flex-1 overflow-y-auto" ref={scrollableContainerRef}>
           <div className="flex flex-col">
@@ -289,8 +119,25 @@ export const DocumentSigningPageViewV2 = () => {
                 </div>
               )}
 
+              <footer className="mt-8 mb-24 flex max-w-2xl flex-col items-center gap-3 px-4 text-center lg:mb-8">
+                <DocumentSigningDisclosure className="text-center" />
+
+                <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-muted-foreground text-xs">
+                  {!isEmbed && <PublicLegalLinks className="justify-center" />}
+
+                  <a
+                    href={SOURCE_CODE_URL()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-foreground"
+                  >
+                    <Trans>Source code</Trans>
+                  </a>
+                </div>
+              </footer>
+
               {/* Mobile widget - Additional padding to allow users to scroll */}
-              <div className="block pb-28 lg:hidden">
+              <div className="block pb-20 lg:hidden">
                 <DocumentSigningMobileWidget />
               </div>
 

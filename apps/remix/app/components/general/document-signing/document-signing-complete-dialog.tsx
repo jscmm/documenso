@@ -11,7 +11,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@documenso/ui/primitives/dialog';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@documenso/ui/primitives/form/form';
 import { Input } from '@documenso/ui/primitives/input';
@@ -21,7 +20,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import type { Field, Recipient } from '@prisma/client';
 import { RecipientRole } from '@prisma/client';
 import type { ReactNode } from 'react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
@@ -102,6 +101,7 @@ export const DocumentSigningCompleteDialog = ({
   const { toast } = useToast();
 
   const [showDialog, setShowDialog] = useState(false);
+  const [isDirectSubmitting, setIsDirectSubmitting] = useState(false);
 
   const [showTwoFactorForm, setShowTwoFactorForm] = useState(false);
   const [twoFactorValidationError, setTwoFactorValidationError] = useState<string | null>(null);
@@ -135,8 +135,22 @@ export const DocumentSigningCompleteDialog = ({
     [derivedRecipientAccessAuth],
   );
 
+  const needsRecipientEmail = Boolean(recipientPayload && !recipientPayload.email);
+
+  const hasChildren = Boolean(children);
+
+  const needsConfirmationDialog = hasChildren || needsRecipientEmail || canDictateNextSigner || completionRequires2FA;
+
+  useEffect(() => {
+    if (hasChildren) {
+      setShowDialog(true);
+    }
+  }, [hasChildren]);
+
+  const isBusy = isSubmitting || isDirectSubmitting || form.formState.isSubmitting;
+
   const handleOpenChange = (open: boolean) => {
-    if (form.formState.isSubmitting || !isComplete) {
+    if (isBusy || !isComplete) {
       return;
     }
 
@@ -151,6 +165,69 @@ export const DocumentSigningCompleteDialog = ({
     onOpenChange?.(open);
   };
 
+  const handleCompletionError = (error: unknown) => {
+    const err = AppError.parseError(error);
+
+    if (AppErrorCode.TWO_FACTOR_AUTH_FAILED === err.code) {
+      form.setValue('accessAuthOptions', undefined);
+
+      setTwoFactorValidationError('Invalid verification code. Please try again.');
+      setShowTwoFactorForm(true);
+      setShowDialog(true);
+
+      return;
+    }
+
+    analytics.captureException(error, {
+      source: 'signing',
+      location: 'complete_document',
+    });
+
+    // This dialog owns the completion error toast for every signing surface
+    // so the user gets a specific, actionable message. Callers should run
+    // their own side effects (e.g. embeds posting document-error) and
+    // rethrow rather than toasting themselves.
+    const toastMessage = getSigningCompletionErrorMessage(err.code);
+
+    toast({
+      title: i18n._(toastMessage.title),
+      description: i18n._(toastMessage.description),
+      variant: 'destructive',
+    });
+  };
+
+  const handleDirectComplete = async () => {
+    setIsDirectSubmitting(true);
+
+    try {
+      const recipientOverridePayload = recipientPayload?.email && !recipient.email ? recipientPayload : undefined;
+
+      await onSignatureComplete(undefined, undefined, recipientOverridePayload);
+    } catch (error) {
+      handleCompletionError(error);
+    } finally {
+      setIsDirectSubmitting(false);
+    }
+  };
+
+  const handleTriggerClick = () => {
+    if (isBusy) {
+      return;
+    }
+
+    if (!isComplete) {
+      void fieldsValidated();
+      return;
+    }
+
+    if (needsConfirmationDialog) {
+      handleOpenChange(true);
+      return;
+    }
+
+    void handleDirectComplete();
+  };
+
   const onFormSubmit = async (data: TNextSignerFormSchema) => {
     try {
       let recipientOverridePayload: { name: string; email: string } | undefined;
@@ -163,7 +240,7 @@ export const DocumentSigningCompleteDialog = ({
         }
 
         recipientOverridePayload = recipientForm.getValues();
-      } else if (recipientPayload && recipientPayload.email && !recipient.email) {
+      } else if (recipientPayload?.email && !recipient.email) {
         // Form is hidden because we have an email (e.g. from embed context),
         // but the DB recipient doesn't have one yet — send the override.
         recipientOverridePayload = recipientPayload;
@@ -180,34 +257,7 @@ export const DocumentSigningCompleteDialog = ({
 
       await onSignatureComplete(nextSigner, data.accessAuthOptions, recipientOverridePayload);
     } catch (error) {
-      const err = AppError.parseError(error);
-
-      if (AppErrorCode.TWO_FACTOR_AUTH_FAILED === err.code) {
-        // This was a 2FA validation failure - show the 2FA dialog again with error
-        form.setValue('accessAuthOptions', undefined);
-
-        setTwoFactorValidationError('Invalid verification code. Please try again.');
-        setShowTwoFactorForm(true);
-
-        return;
-      }
-
-      analytics.captureException(error, {
-        source: 'signing',
-        location: 'complete_document',
-      });
-
-      // This dialog owns the completion error toast for every signing surface
-      // so the user gets a specific, actionable message. Callers should run
-      // their own side effects (e.g. embeds posting document-error) and
-      // rethrow rather than toasting themselves.
-      const toastMessage = getSigningCompletionErrorMessage(err.code);
-
-      toast({
-        title: i18n._(toastMessage.title),
-        description: i18n._(toastMessage.description),
-        variant: 'destructive',
-      });
+      handleCompletionError(error);
     }
   };
 
@@ -222,141 +272,92 @@ export const DocumentSigningCompleteDialog = ({
   };
 
   return (
-    <Dialog open={showDialog} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>
-        <Button
-          className="w-full"
-          type="button"
-          size={buttonSize}
-          onClick={fieldsValidated}
-          loading={isSubmitting}
-          disabled={disabled}
-        >
-          {match({ isComplete, role: recipient.role })
-            .with({ isComplete: false }, () => <Trans>Next Field</Trans>)
-            .with({ isComplete: true, role: RecipientRole.APPROVER }, () => <Trans>Approve</Trans>)
-            .with({ isComplete: true, role: RecipientRole.VIEWER }, () => <Trans>Mark as viewed</Trans>)
-            .with({ isComplete: true }, () => <Trans>Complete</Trans>)
-            .exhaustive()}
-        </Button>
-      </DialogTrigger>
+    <>
+      <Button
+        className="w-full"
+        type="button"
+        size={buttonSize}
+        onClick={handleTriggerClick}
+        loading={isSubmitting || isDirectSubmitting}
+        disabled={disabled || isBusy}
+      >
+        {match({ isComplete, role: recipient.role })
+          .with({ isComplete: false }, () => <Trans>Next Field</Trans>)
+          .with({ isComplete: true, role: RecipientRole.APPROVER }, () => <Trans>Approve</Trans>)
+          .with({ isComplete: true, role: RecipientRole.VIEWER }, () => <Trans>Mark as viewed</Trans>)
+          .with({ isComplete: true }, () => <Trans>Complete</Trans>)
+          .exhaustive()}
+      </Button>
 
-      <DialogContent position={position}>
-        <DialogHeader>
-          <DialogTitle>
-            <Trans>Are you sure?</Trans>
-          </DialogTitle>
-          <DialogDescription>
-            <div className="max-w-[50ch] text-muted-foreground">
-              {match(recipient.role)
-                .with(RecipientRole.VIEWER, () => (
-                  <span className="inline-flex flex-wrap">
-                    <Trans>You are about to complete viewing the following document</Trans>
-                  </span>
-                ))
-                .with(RecipientRole.SIGNER, () => (
-                  <span className="inline-flex flex-wrap">
-                    <Trans>You are about to complete signing the following document</Trans>
-                  </span>
-                ))
-                .with(RecipientRole.APPROVER, () => (
-                  <span className="inline-flex flex-wrap">
-                    <Trans>You are about to complete approving the following document</Trans>
-                  </span>
-                ))
-                .with(RecipientRole.ASSISTANT, () => (
-                  <span className="inline-flex flex-wrap">
-                    <Trans>You are about to complete assisting the following document</Trans>
-                  </span>
-                ))
-                .with(RecipientRole.CC, () => null)
-                .exhaustive()}
-            </div>
-          </DialogDescription>
-        </DialogHeader>
+      <Dialog open={showDialog} onOpenChange={handleOpenChange}>
+        <DialogContent position={position}>
+          <DialogHeader>
+            <DialogTitle>
+              <Trans>Are you sure?</Trans>
+            </DialogTitle>
+            <DialogDescription>
+              <div className="max-w-[50ch] text-muted-foreground">
+                {match(recipient.role)
+                  .with(RecipientRole.VIEWER, () => (
+                    <span className="inline-flex flex-wrap">
+                      <Trans>You are about to complete viewing the following document</Trans>
+                    </span>
+                  ))
+                  .with(RecipientRole.SIGNER, () => (
+                    <span className="inline-flex flex-wrap">
+                      <Trans>You are about to complete signing the following document</Trans>
+                    </span>
+                  ))
+                  .with(RecipientRole.APPROVER, () => (
+                    <span className="inline-flex flex-wrap">
+                      <Trans>You are about to complete approving the following document</Trans>
+                    </span>
+                  ))
+                  .with(RecipientRole.ASSISTANT, () => (
+                    <span className="inline-flex flex-wrap">
+                      <Trans>You are about to complete assisting the following document</Trans>
+                    </span>
+                  ))
+                  .with(RecipientRole.CC, () => null)
+                  .exhaustive()}
+              </div>
+            </DialogDescription>
+          </DialogHeader>
 
-        <div className="rounded-lg border border-border bg-muted/50 p-4 text-center">
-          <p className="font-medium text-muted-foreground text-sm">{documentTitle}</p>
-        </div>
+          <div className="rounded-lg border border-border bg-muted/50 p-4 text-center">
+            <p className="font-medium text-muted-foreground text-sm">{documentTitle}</p>
+          </div>
 
-        {match({ hasChildren: Boolean(children), showTwoFactorForm })
-          .with({ hasChildren: true }, () => children)
-          .with({ showTwoFactorForm: true }, () => (
-            <AccessAuth2FAForm
-              token={recipient.token}
-              error={twoFactorValidationError}
-              onSubmit={onTwoFactorFormSubmit}
-            />
-          ))
-          .otherwise(() => (
-            <fieldset disabled={form.formState.isSubmitting} className="border-none p-0">
-              {recipientPayload && !recipientPayload.email && (
-                <Form {...recipientForm}>
-                  <div className="mb-4 flex flex-col gap-4">
-                    <div className="flex flex-col gap-4 md:flex-row">
-                      <FormField
-                        control={recipientForm.control}
-                        name="name"
-                        render={({ field }) => (
-                          <FormItem className="flex-1">
-                            <FormLabel>
-                              <Trans>Your Name</Trans>
-                            </FormLabel>
-                            <FormControl>
-                              <Input
-                                {...field}
-                                className="mt-2"
-                                placeholder={t`Enter your name`}
-                                disabled={isNameLocked || disableNameInput}
-                              />
-                            </FormControl>
-
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      <FormField
-                        control={recipientForm.control}
-                        name="email"
-                        render={({ field }) => (
-                          <FormItem className="flex-1">
-                            <FormLabel>
-                              <Trans>Your Email</Trans>
-                            </FormLabel>
-                            <FormControl>
-                              <Input
-                                {...field}
-                                type="email"
-                                className="mt-2"
-                                placeholder={t`Enter your email`}
-                                disabled={!!field.value && isEmailLocked}
-                              />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-                  </div>
-                </Form>
-              )}
-
-              <Form {...form}>
-                <form onSubmit={form.handleSubmit(onFormSubmit)}>
-                  {canDictateNextSigner && (
+          {match({ hasChildren: Boolean(children), showTwoFactorForm })
+            .with({ hasChildren: true }, () => children)
+            .with({ showTwoFactorForm: true }, () => (
+              <AccessAuth2FAForm
+                token={recipient.token}
+                error={twoFactorValidationError}
+                onSubmit={onTwoFactorFormSubmit}
+              />
+            ))
+            .otherwise(() => (
+              <fieldset disabled={form.formState.isSubmitting} className="border-none p-0">
+                {recipientPayload && !recipientPayload.email && (
+                  <Form {...recipientForm}>
                     <div className="mb-4 flex flex-col gap-4">
                       <div className="flex flex-col gap-4 md:flex-row">
                         <FormField
-                          control={form.control}
+                          control={recipientForm.control}
                           name="name"
                           render={({ field }) => (
                             <FormItem className="flex-1">
                               <FormLabel>
-                                <Trans>Next Recipient Name</Trans>
+                                <Trans>Your Name</Trans>
                               </FormLabel>
                               <FormControl>
-                                <Input {...field} className="mt-2" placeholder={t`Enter the next signer's name`} />
+                                <Input
+                                  {...field}
+                                  className="mt-2"
+                                  placeholder={t`Enter your name`}
+                                  disabled={isNameLocked || disableNameInput}
+                                />
                               </FormControl>
 
                               <FormMessage />
@@ -365,19 +366,20 @@ export const DocumentSigningCompleteDialog = ({
                         />
 
                         <FormField
-                          control={form.control}
+                          control={recipientForm.control}
                           name="email"
                           render={({ field }) => (
                             <FormItem className="flex-1">
                               <FormLabel>
-                                <Trans>Next Recipient Email</Trans>
+                                <Trans>Your Email</Trans>
                               </FormLabel>
                               <FormControl>
                                 <Input
                                   {...field}
                                   type="email"
                                   className="mt-2"
-                                  placeholder={t`Enter the next signer's email`}
+                                  placeholder={t`Enter your email`}
+                                  disabled={!!field.value && isEmailLocked}
                                 />
                               </FormControl>
                               <FormMessage />
@@ -386,35 +388,83 @@ export const DocumentSigningCompleteDialog = ({
                         />
                       </div>
                     </div>
-                  )}
+                  </Form>
+                )}
 
-                  <DocumentSigningDisclosure />
+                <Form {...form}>
+                  <form onSubmit={form.handleSubmit(onFormSubmit)}>
+                    {canDictateNextSigner && (
+                      <div className="mb-4 flex flex-col gap-4">
+                        <div className="flex flex-col gap-4 md:flex-row">
+                          <FormField
+                            control={form.control}
+                            name="name"
+                            render={({ field }) => (
+                              <FormItem className="flex-1">
+                                <FormLabel>
+                                  <Trans>Next Recipient Name</Trans>
+                                </FormLabel>
+                                <FormControl>
+                                  <Input {...field} className="mt-2" placeholder={t`Enter the next signer's name`} />
+                                </FormControl>
 
-                  <DialogFooter className="mt-4">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => setShowDialog(false)}
-                      disabled={form.formState.isSubmitting}
-                    >
-                      <Trans>Cancel</Trans>
-                    </Button>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
 
-                    <Button type="submit" disabled={!isComplete} loading={form.formState.isSubmitting}>
-                      {match(recipient.role)
-                        .with(RecipientRole.VIEWER, () => <Trans>Mark as Viewed</Trans>)
-                        .with(RecipientRole.SIGNER, () => <Trans>Sign</Trans>)
-                        .with(RecipientRole.APPROVER, () => <Trans>Approve</Trans>)
-                        .with(RecipientRole.CC, () => <Trans>Mark as Viewed</Trans>)
-                        .with(RecipientRole.ASSISTANT, () => <Trans>Complete</Trans>)
-                        .exhaustive()}
-                    </Button>
-                  </DialogFooter>
-                </form>
-              </Form>
-            </fieldset>
-          ))}
-      </DialogContent>
-    </Dialog>
+                          <FormField
+                            control={form.control}
+                            name="email"
+                            render={({ field }) => (
+                              <FormItem className="flex-1">
+                                <FormLabel>
+                                  <Trans>Next Recipient Email</Trans>
+                                </FormLabel>
+                                <FormControl>
+                                  <Input
+                                    {...field}
+                                    type="email"
+                                    className="mt-2"
+                                    placeholder={t`Enter the next signer's email`}
+                                  />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    <DocumentSigningDisclosure />
+
+                    <DialogFooter className="mt-4">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => setShowDialog(false)}
+                        disabled={form.formState.isSubmitting}
+                      >
+                        <Trans>Cancel</Trans>
+                      </Button>
+
+                      <Button type="submit" disabled={!isComplete} loading={form.formState.isSubmitting}>
+                        {match(recipient.role)
+                          .with(RecipientRole.VIEWER, () => <Trans>Mark as Viewed</Trans>)
+                          .with(RecipientRole.SIGNER, () => <Trans>Sign</Trans>)
+                          .with(RecipientRole.APPROVER, () => <Trans>Approve</Trans>)
+                          .with(RecipientRole.CC, () => <Trans>Mark as Viewed</Trans>)
+                          .with(RecipientRole.ASSISTANT, () => <Trans>Complete</Trans>)
+                          .exhaustive()}
+                      </Button>
+                    </DialogFooter>
+                  </form>
+                </Form>
+              </fieldset>
+            ))}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 };

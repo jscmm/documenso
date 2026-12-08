@@ -19,7 +19,6 @@ import {
   LinkIcon,
   type LucideIcon,
   MousePointerIcon,
-  SendIcon,
   SettingsIcon,
   Trash2Icon,
   UploadIcon,
@@ -29,10 +28,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { match } from 'ts-pattern';
 
 import { EnvelopeDeleteDialog } from '~/components/dialogs/envelope-delete-dialog';
-import { EnvelopeDistributeDialog } from '~/components/dialogs/envelope-distribute-dialog';
 import { EnvelopeDownloadDialog } from '~/components/dialogs/envelope-download-dialog';
 import { EnvelopeDuplicateDialog } from '~/components/dialogs/envelope-duplicate-dialog';
-import { EnvelopeRedistributeDialog } from '~/components/dialogs/envelope-redistribute-dialog';
 import { EnvelopeSaveAsTemplateDialog } from '~/components/dialogs/envelope-save-as-template-dialog';
 import { TemplateDirectLinkDialog } from '~/components/dialogs/template-direct-link-dialog';
 import { EnvelopeEditorSettingsDialog } from '~/components/general/envelope-editor/envelope-editor-settings-dialog';
@@ -91,14 +88,7 @@ export const EnvelopeEditor = () => {
 
   const {
     general: { minimizeLeftSidebar, allowUploadAndRecipientStep, allowAddFieldsStep, allowPreviewStep },
-    actions: {
-      allowDistributing,
-      allowDirectLink,
-      allowDuplication,
-      allowSaveAsTemplate,
-      allowDownloadPDF,
-      allowDeletion,
-    },
+    actions: { allowDirectLink, allowDuplication, allowSaveAsTemplate, allowDownloadPDF, allowDeletion },
   } = editorConfig;
 
   const envelopeEditorSteps = useMemo(() => {
@@ -122,23 +112,27 @@ export const EnvelopeEditor = () => {
     }));
   }, [editorConfig]);
 
+  // Resolved once on mount so adding files/recipients on the upload step does not
+  // abruptly jump the author away while they are still editing that page.
+  const [defaultStep] = useState<EnvelopeEditorStep>(() => {
+    if (allowAddFieldsStep && envelope.envelopeItems.length > 0 && envelope.recipients.length > 0) {
+      return 'addFields';
+    }
+
+    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+    return (envelopeEditorSteps[0]?.id as EnvelopeEditorStep | undefined) ?? 'upload';
+  });
+
   const searchParamsStep = useMemo(() => {
     // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
     const searchParamStep = searchParams.get('step') as EnvelopeEditorStep | undefined;
 
-    // Empty URL param equals upload, otherwise use the step URL param
-    if (!searchParamStep) {
-      return 'upload';
-    }
-
-    const validSteps: EnvelopeEditorStep[] = ['upload', 'addFields', 'preview'];
-
-    if (validSteps.includes(searchParamStep)) {
+    if (searchParamStep && envelopeEditorSteps.some((step) => step.id === searchParamStep)) {
       return searchParamStep;
     }
 
-    return 'upload';
-  }, [searchParams]);
+    return defaultStep;
+  }, [searchParams, envelopeEditorSteps, defaultStep]);
 
   const [pageToRender, setPageToRender] = useState<EnvelopeEditorStep | 'loading'>(searchParamsStep);
 
@@ -162,7 +156,7 @@ export const EnvelopeEditor = () => {
 
   // Watch the URL params and setStep if the step changes.
   useEffect(() => {
-    const stepParam = searchParams.get('step') || envelopeEditorSteps[0].id;
+    const stepParam = searchParams.get('step') || defaultStep;
 
     const foundStep = envelopeEditorSteps.find((step) => step.id === stepParam);
 
@@ -267,6 +261,8 @@ export const EnvelopeEditor = () => {
                   key={step.id}
                   data-testid={`envelope-editor-step-${step.id}`}
                   type="button"
+                  title={t(step.title)}
+                  aria-label={t(step.title)}
                   className={cn(
                     `cursor-pointer rounded-lg text-left transition-colors ${
                       isActive
@@ -331,7 +327,12 @@ export const EnvelopeEditor = () => {
             {editorConfig.settings && (
               <EnvelopeEditorSettingsDialog
                 trigger={
-                  <Button variant="ghost" size="sm" className="w-full justify-start" title={t(msg`Settings`)}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={cn('w-full', minimizeLeftSidebar ? 'justify-center px-0' : 'justify-start')}
+                    title={t(msg`Settings`)}
+                  >
                     <SettingsIcon className="h-4 w-4" />
 
                     {!minimizeLeftSidebar && (
@@ -344,40 +345,6 @@ export const EnvelopeEditor = () => {
               />
             )}
 
-            {isDocument && allowDistributing && (
-              <>
-                <EnvelopeDistributeDialog
-                  documentRootPath={relativePath.documentRootPath}
-                  trigger={
-                    <Button variant="ghost" size="sm" className="w-full justify-start" title={t(msg`Send Envelope`)}>
-                      <SendIcon className="h-4 w-4" />
-
-                      {!minimizeLeftSidebar && (
-                        <span className="ml-2">
-                          <Trans>Send Document</Trans>
-                        </span>
-                      )}
-                    </Button>
-                  }
-                />
-
-                <EnvelopeRedistributeDialog
-                  envelope={envelope}
-                  trigger={
-                    <Button variant="ghost" size="sm" className="w-full justify-start" title={t(msg`Resend Envelope`)}>
-                      <SendIcon className="h-4 w-4" />
-
-                      {!minimizeLeftSidebar && (
-                        <span className="ml-2">
-                          <Trans>Resend Document</Trans>
-                        </span>
-                      )}
-                    </Button>
-                  }
-                />
-              </>
-            )}
-
             {isTemplate && allowDirectLink && (
               <TemplateDirectLinkDialog
                 templateId={mapSecondaryIdToTemplateId(envelope.secondaryId)}
@@ -386,7 +353,12 @@ export const EnvelopeEditor = () => {
                 onCreateSuccess={async () => await syncEnvelope()}
                 onDeleteSuccess={async () => await syncEnvelope()}
                 trigger={
-                  <Button variant="ghost" size="sm" className="w-full justify-start" title={t(msg`Direct Link`)}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={cn('w-full', minimizeLeftSidebar ? 'justify-center px-0' : 'justify-start')}
+                    title={t(msg`Direct Link`)}
+                  >
                     <LinkIcon className="h-4 w-4" />
 
                     {!minimizeLeftSidebar && (
@@ -404,7 +376,12 @@ export const EnvelopeEditor = () => {
                 envelopeId={envelope.id}
                 envelopeType={envelope.type}
                 trigger={
-                  <Button variant="ghost" size="sm" className="w-full justify-start" title={t(msg`Duplicate Envelope`)}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={cn('w-full', minimizeLeftSidebar ? 'justify-center px-0' : 'justify-start')}
+                    title={t(msg`Duplicate Envelope`)}
+                  >
                     <CopyPlusIcon className="h-4 w-4" />
 
                     {!minimizeLeftSidebar && (
@@ -421,7 +398,12 @@ export const EnvelopeEditor = () => {
               <EnvelopeSaveAsTemplateDialog
                 envelopeId={envelope.id}
                 trigger={
-                  <Button variant="ghost" size="sm" className="w-full justify-start" title={t(msg`Save as Template`)}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={cn('w-full', minimizeLeftSidebar ? 'justify-center px-0' : 'justify-start')}
+                    title={t(msg`Save as Template`)}
+                  >
                     <FileOutputIcon className="h-4 w-4" />
 
                     {!minimizeLeftSidebar && (
@@ -441,7 +423,12 @@ export const EnvelopeEditor = () => {
                 isLegacy={envelope.internalVersion === 1}
                 envelopeItems={envelope.envelopeItems}
                 trigger={
-                  <Button variant="ghost" size="sm" className="w-full justify-start" title={t(msg`Download PDF`)}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={cn('w-full', minimizeLeftSidebar ? 'justify-center px-0' : 'justify-start')}
+                    title={t(msg`Download PDF`)}
+                  >
                     <DownloadCloudIcon className="h-4 w-4" />
 
                     {!minimizeLeftSidebar && (
@@ -467,7 +454,7 @@ export const EnvelopeEditor = () => {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="w-full justify-start"
+                    className={cn('w-full', minimizeLeftSidebar ? 'justify-center px-0' : 'justify-start')}
                     title={t(msg`Delete Envelope`)}
                   >
                     <Trash2Icon className="h-4 w-4" />
@@ -499,9 +486,9 @@ export const EnvelopeEditor = () => {
             >
               <Button
                 variant="ghost"
-                className={cn('w-full justify-start', {
-                  'flex items-center justify-center': minimizeLeftSidebar,
-                })}
+                className={cn('w-full', minimizeLeftSidebar ? 'justify-center px-0' : 'justify-start')}
+                title={isDocument ? t(msg`Return to documents`) : t(msg`Return to templates`)}
+                aria-label={isDocument ? t(msg`Return to documents`) : t(msg`Return to templates`)}
                 asChild
               >
                 <Link to={relativePath.basePath}>

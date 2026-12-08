@@ -1,16 +1,9 @@
-import { SOURCE_CODE_URL } from '@documenso/lib/constants/app';
 import { Button } from '@documenso/ui/primitives/button';
-
 import { Plural, Trans } from '@lingui/react/macro';
 import { RecipientRole } from '@prisma/client';
-import { motion } from 'framer-motion';
-import { LucideChevronDown, LucideChevronUp } from 'lucide-react';
+import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { match } from 'ts-pattern';
 
-import { useEmbedSigningContext } from '~/components/embed/embed-signing-context';
-
-import { BrandingLogo } from '../branding-logo';
 import EnvelopeSignerForm from '../envelope-signing/envelope-signer-form';
 import { EnvelopeSignerCompleteDialog } from '../envelope-signing/envelope-signing-complete-dialog';
 import { useRequiredEnvelopeSigningContext } from './envelope-signing-provider';
@@ -18,115 +11,54 @@ import { useRequiredEnvelopeSigningContext } from './envelope-signing-provider';
 export const DocumentSigningMobileWidget = () => {
   const [isExpanded, setIsExpanded] = useState(false);
 
-  const { hidePoweredBy = true } = useEmbedSigningContext() || {};
+  const { recipientFieldsRemaining, recipient } = useRequiredEnvelopeSigningContext();
 
-  const { recipientFieldsRemaining, recipient, requiredRecipientFields } = useRequiredEnvelopeSigningContext();
+  const isAssistant = recipient.role === RecipientRole.ASSISTANT;
 
-  /**
-   * Pre open the widget for assistants to let them know it's there.
-   */
   useEffect(() => {
-    if (recipient.role === RecipientRole.ASSISTANT) {
+    if (isAssistant) {
       setIsExpanded(true);
     }
-  }, []);
+  }, [isAssistant]);
 
   return (
     <div className="pointer-events-none fixed right-0 bottom-0 left-0 z-50 flex justify-center px-2 pb-2 sm:px-4 sm:pb-6">
       <div className="pointer-events-auto w-full max-w-[760px]">
         <div className="overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
-          {/* Main Header Bar */}
-          <div className="flex items-center justify-between gap-4 p-4">
-            <div className="flex-1">
-              <div className="flex items-center gap-3">
-                {recipient.role !== RecipientRole.VIEWER && (
-                  <Button
-                    variant="outline"
-                    onClick={() => setIsExpanded(!isExpanded)}
-                    className="flex h-8 w-8 items-center justify-center"
-                    aria-label={isExpanded ? 'Collapse' : 'Expand'}
-                  >
-                    {isExpanded ? (
-                      <LucideChevronDown className="h-5 w-5 flex-shrink-0 text-muted-foreground" />
-                    ) : (
-                      <LucideChevronUp className="h-5 w-5 flex-shrink-0 text-muted-foreground" />
-                    )}
-                  </Button>
+          <div className="flex items-center justify-between gap-4 p-3 sm:p-4">
+            <div className="flex flex-1 items-center gap-3">
+              {isAssistant && (
+                <Button
+                  variant="outline"
+                  onClick={() => setIsExpanded(!isExpanded)}
+                  className="flex h-8 w-8 items-center justify-center"
+                  aria-label={isExpanded ? 'Collapse' : 'Expand'}
+                >
+                  {isExpanded ? (
+                    <ChevronDownIcon className="h-5 w-5 flex-shrink-0 text-muted-foreground" />
+                  ) : (
+                    <ChevronUpIcon className="h-5 w-5 flex-shrink-0 text-muted-foreground" />
+                  )}
+                </Button>
+              )}
+
+              <p className="text-muted-foreground text-sm">
+                {recipientFieldsRemaining.length === 0 ? (
+                  <Trans>Ready to complete</Trans>
+                ) : (
+                  <Plural value={recipientFieldsRemaining.length} one="1 Field Remaining" other="# Fields Remaining" />
                 )}
-
-                <div>
-                  <h2 className="font-semibold text-foreground text-lg">
-                    {match(recipient.role)
-                      .with(RecipientRole.VIEWER, () => <Trans>View Document</Trans>)
-                      .with(RecipientRole.SIGNER, () => <Trans>Sign Document</Trans>)
-                      .with(RecipientRole.APPROVER, () => <Trans>Approve Document</Trans>)
-                      .with(RecipientRole.ASSISTANT, () => <Trans>Assist Document</Trans>)
-                      .otherwise(() => null)}
-                  </h2>
-
-                  <p className="-mt-0.5 text-muted-foreground text-sm">
-                    {recipientFieldsRemaining.length === 0 ? (
-                      match(recipient.role)
-                        .with(RecipientRole.VIEWER, () => <Trans>Please mark as viewed to complete</Trans>)
-                        .with(RecipientRole.SIGNER, () => <Trans>Please complete the document once reviewed</Trans>)
-                        .with(RecipientRole.APPROVER, () => <Trans>Please complete the document once reviewed</Trans>)
-                        .with(RecipientRole.ASSISTANT, () => <Trans>Please complete the document once reviewed</Trans>)
-                        .otherwise(() => null)
-                    ) : (
-                      <Plural
-                        value={recipientFieldsRemaining.length}
-                        one="1 Field Remaining"
-                        other="# Fields Remaining"
-                      />
-                    )}
-                  </p>
-                </div>
-              </div>
+              </p>
             </div>
 
-            <div>
+            <div className="min-w-28">
               <EnvelopeSignerCompleteDialog />
             </div>
           </div>
 
-          {/* Progress Bar */}
-          {recipient.role !== RecipientRole.VIEWER && recipient.role !== RecipientRole.ASSISTANT && (
-            <div className="px-4 pb-3">
-              <div className="relative h-[4px] rounded-md bg-muted">
-                <motion.div
-                  layout="size"
-                  layoutId="document-signing-mobile-widget-progress-bar"
-                  className="absolute inset-y-0 left-0 bg-primary"
-                  style={{
-                    width: `${requiredRecipientFields.length === 0 ? 100 : 100 - (100 / requiredRecipientFields.length) * (recipientFieldsRemaining.length ?? 0)}%`,
-                  }}
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Expandable Content */}
-          {isExpanded && (
+          {isAssistant && isExpanded && (
             <div className="slide-in-from-bottom-2 animate-in border-border border-t p-4 duration-200">
               <EnvelopeSignerForm />
-
-              <a
-                href={SOURCE_CODE_URL()}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-4 block text-muted-foreground text-xs hover:text-foreground"
-              >
-                <Trans>Source code</Trans>
-              </a>
-
-              {!hidePoweredBy && (
-                <div className="mt-2 inline-block rounded bg-primary px-2 py-1 font-medium text-primary-foreground text-xs opacity-60 hover:opacity-100 lg:hidden">
-                  <span>
-                    <Trans>Powered by</Trans>
-                  </span>
-                  <BrandingLogo className="ml-2 inline-block h-[14px]" />
-                </div>
-              )}
             </div>
           )}
         </div>
