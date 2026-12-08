@@ -73,6 +73,8 @@ export default function EnvelopeEditorHeader() {
         <div className="flex min-w-0 flex-1 items-center space-x-4">
           {editorConfig.embedded?.customBrandingLogo ? (
             <img src={`/api/branding/logo/team/${envelope.teamId}`} alt="Logo" className="h-6 w-auto" />
+          ) : isEmbedded ? (
+            <BrandingLogo className="h-6 w-auto" />
           ) : (
             <Link to="/">
               <BrandingLogo className="h-6 w-auto" />
@@ -196,7 +198,7 @@ export default function EnvelopeEditorHeader() {
           )}
 
           {match({ isEmbedded, isDocument, isTemplate, allowDistributing })
-            .with({ isEmbedded: false, isDocument: true, allowDistributing: true }, () => (
+            .with({ isDocument: true, allowDistributing: true }, () => (
               <>
                 <EnvelopeDistributeDialog
                   documentRootPath={relativePath.documentRootPath}
@@ -208,15 +210,17 @@ export default function EnvelopeEditorHeader() {
                   }
                 />
 
-                <EnvelopeRedistributeDialog
-                  envelope={envelope}
-                  trigger={
-                    <Button size="sm">
-                      <SendIcon className="mr-2 h-4 w-4" />
-                      <Trans>Resend Document</Trans>
-                    </Button>
-                  }
-                />
+                {!isEmbedded && (
+                  <EnvelopeRedistributeDialog
+                    envelope={envelope}
+                    trigger={
+                      <Button size="sm">
+                        <SendIcon className="mr-2 h-4 w-4" />
+                        <Trans>Resend Document</Trans>
+                      </Button>
+                    }
+                  />
+                )}
               </>
             ))
             .with({ isEmbedded: false, isTemplate: true, allowDistributing: true }, () => (
@@ -242,11 +246,13 @@ export default function EnvelopeEditorHeader() {
             </Button>
           )}
 
-          {embedded?.mode === 'edit' && (
-            <Button size="sm" onClick={handleUpdateEmbeddedEnvelope}>
-              {isDocument ? <Trans>Update Document</Trans> : <Trans>Update Template</Trans>}
-            </Button>
-          )}
+          {embedded?.mode === 'edit' &&
+            (!isDocument || envelope.status === DocumentStatus.DRAFT || envelope.status === DocumentStatus.PENDING) &&
+            !(isDocument && allowDistributing && envelope.status === DocumentStatus.DRAFT) && (
+              <Button size="sm" onClick={handleUpdateEmbeddedEnvelope}>
+                {isDocument ? <Trans>Update Document</Trans> : <Trans>Update Template</Trans>}
+              </Button>
+            )}
         </div>
       </div>
     </nav>

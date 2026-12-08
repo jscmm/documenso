@@ -168,6 +168,15 @@ export const EnvelopeEditor = () => {
 
   const currentStepData = envelopeEditorSteps.find((step) => step.id === searchParamsStep) || envelopeEditorSteps[0];
 
+  const hasQuickActions = Boolean(
+    editorConfig.settings ||
+      (isTemplate && allowDirectLink) ||
+      allowDuplication ||
+      (allowSaveAsTemplate && isDocument) ||
+      allowDownloadPDF ||
+      (allowDeletion && envelope.id),
+  );
+
   return (
     <div className="h-screen w-screen bg-envelope-editor-background">
       <EnvelopeEditorHeader />
@@ -306,176 +315,180 @@ export const EnvelopeEditor = () => {
             })}
           </div>
 
-          <Separator
-            className={cn('my-6', {
-              'mx-auto mb-4 w-4/5': minimizeLeftSidebar,
-            })}
-          />
-
-          {/* Quick Actions. */}
-          <div
-            className={cn('space-y-3 px-4 [&_.lucide]:text-muted-foreground', {
-              'px-2': minimizeLeftSidebar,
-            })}
-          >
-            {!minimizeLeftSidebar && (
-              <h4 className="font-semibold text-foreground text-sm">
-                <Trans>Quick Actions</Trans>
-              </h4>
-            )}
-
-            {editorConfig.settings && (
-              <EnvelopeEditorSettingsDialog
-                trigger={
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className={cn('w-full', minimizeLeftSidebar ? 'justify-center px-0' : 'justify-start')}
-                    title={t(msg`Settings`)}
-                  >
-                    <SettingsIcon className="h-4 w-4" />
-
-                    {!minimizeLeftSidebar && (
-                      <span className="ml-2">
-                        {isDocument ? <Trans>Document Settings</Trans> : <Trans>Template Settings</Trans>}
-                      </span>
-                    )}
-                  </Button>
-                }
+          {hasQuickActions && (
+            <>
+              <Separator
+                className={cn('my-6', {
+                  'mx-auto mb-4 w-4/5': minimizeLeftSidebar,
+                })}
               />
-            )}
 
-            {isTemplate && allowDirectLink && (
-              <TemplateDirectLinkDialog
-                templateId={mapSecondaryIdToTemplateId(envelope.secondaryId)}
-                directLink={envelope.directLink}
-                recipients={envelope.recipients}
-                onCreateSuccess={async () => await syncEnvelope()}
-                onDeleteSuccess={async () => await syncEnvelope()}
-                trigger={
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className={cn('w-full', minimizeLeftSidebar ? 'justify-center px-0' : 'justify-start')}
-                    title={t(msg`Direct Link`)}
-                  >
-                    <LinkIcon className="h-4 w-4" />
+              {/* Quick Actions. */}
+              <div
+                className={cn('space-y-3 px-4 [&_.lucide]:text-muted-foreground', {
+                  'px-2': minimizeLeftSidebar,
+                })}
+              >
+                {!minimizeLeftSidebar && (
+                  <h4 className="font-semibold text-foreground text-sm">
+                    <Trans>Quick Actions</Trans>
+                  </h4>
+                )}
 
-                    {!minimizeLeftSidebar && (
-                      <span className="ml-2">
-                        <Trans>Direct Link</Trans>
-                      </span>
-                    )}
-                  </Button>
-                }
-              />
-            )}
+                {editorConfig.settings && (
+                  <EnvelopeEditorSettingsDialog
+                    trigger={
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className={cn('w-full', minimizeLeftSidebar ? 'justify-center px-0' : 'justify-start')}
+                        title={t(msg`Settings`)}
+                      >
+                        <SettingsIcon className="h-4 w-4" />
 
-            {allowDuplication && (
-              <EnvelopeDuplicateDialog
-                envelopeId={envelope.id}
-                envelopeType={envelope.type}
-                trigger={
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className={cn('w-full', minimizeLeftSidebar ? 'justify-center px-0' : 'justify-start')}
-                    title={t(msg`Duplicate Envelope`)}
-                  >
-                    <CopyPlusIcon className="h-4 w-4" />
+                        {!minimizeLeftSidebar && (
+                          <span className="ml-2">
+                            {isDocument ? <Trans>Document Settings</Trans> : <Trans>Template Settings</Trans>}
+                          </span>
+                        )}
+                      </Button>
+                    }
+                  />
+                )}
 
-                    {!minimizeLeftSidebar && (
-                      <span className="ml-2">
-                        {isDocument ? <Trans>Duplicate Document</Trans> : <Trans>Duplicate Template</Trans>}
-                      </span>
-                    )}
-                  </Button>
-                }
-              />
-            )}
+                {isTemplate && allowDirectLink && (
+                  <TemplateDirectLinkDialog
+                    templateId={mapSecondaryIdToTemplateId(envelope.secondaryId)}
+                    directLink={envelope.directLink}
+                    recipients={envelope.recipients}
+                    onCreateSuccess={async () => await syncEnvelope()}
+                    onDeleteSuccess={async () => await syncEnvelope()}
+                    trigger={
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className={cn('w-full', minimizeLeftSidebar ? 'justify-center px-0' : 'justify-start')}
+                        title={t(msg`Direct Link`)}
+                      >
+                        <LinkIcon className="h-4 w-4" />
 
-            {allowSaveAsTemplate && isDocument && (
-              <EnvelopeSaveAsTemplateDialog
-                envelopeId={envelope.id}
-                trigger={
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className={cn('w-full', minimizeLeftSidebar ? 'justify-center px-0' : 'justify-start')}
-                    title={t(msg`Save as Template`)}
-                  >
-                    <FileOutputIcon className="h-4 w-4" />
+                        {!minimizeLeftSidebar && (
+                          <span className="ml-2">
+                            <Trans>Direct Link</Trans>
+                          </span>
+                        )}
+                      </Button>
+                    }
+                  />
+                )}
 
-                    {!minimizeLeftSidebar && (
-                      <span className="ml-2">
-                        <Trans>Save as Template</Trans>
-                      </span>
-                    )}
-                  </Button>
-                }
-              />
-            )}
+                {allowDuplication && (
+                  <EnvelopeDuplicateDialog
+                    envelopeId={envelope.id}
+                    envelopeType={envelope.type}
+                    trigger={
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className={cn('w-full', minimizeLeftSidebar ? 'justify-center px-0' : 'justify-start')}
+                        title={t(msg`Duplicate Envelope`)}
+                      >
+                        <CopyPlusIcon className="h-4 w-4" />
 
-            {allowDownloadPDF && (
-              <EnvelopeDownloadDialog
-                envelopeId={envelope.id}
-                envelopeStatus={envelope.status}
-                isLegacy={envelope.internalVersion === 1}
-                envelopeItems={envelope.envelopeItems}
-                trigger={
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className={cn('w-full', minimizeLeftSidebar ? 'justify-center px-0' : 'justify-start')}
-                    title={t(msg`Download PDF`)}
-                  >
-                    <DownloadCloudIcon className="h-4 w-4" />
+                        {!minimizeLeftSidebar && (
+                          <span className="ml-2">
+                            {isDocument ? <Trans>Duplicate Document</Trans> : <Trans>Duplicate Template</Trans>}
+                          </span>
+                        )}
+                      </Button>
+                    }
+                  />
+                )}
 
-                    {!minimizeLeftSidebar && (
-                      <span className="ml-2">
-                        <Trans>Download PDF</Trans>
-                      </span>
-                    )}
-                  </Button>
-                }
-              />
-            )}
+                {allowSaveAsTemplate && isDocument && (
+                  <EnvelopeSaveAsTemplateDialog
+                    envelopeId={envelope.id}
+                    trigger={
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className={cn('w-full', minimizeLeftSidebar ? 'justify-center px-0' : 'justify-start')}
+                        title={t(msg`Save as Template`)}
+                      >
+                        <FileOutputIcon className="h-4 w-4" />
 
-            {/* Check envelope ID since it can be in embedded create mode. */}
-            {allowDeletion && envelope.id && (
-              <EnvelopeDeleteDialog
-                id={envelope.id}
-                type={envelope.type}
-                status={envelope.status}
-                title={envelope.title}
-                canManageDocument={true}
-                trigger={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className={cn('w-full', minimizeLeftSidebar ? 'justify-center px-0' : 'justify-start')}
-                    title={t(msg`Delete Envelope`)}
-                  >
-                    <Trash2Icon className="h-4 w-4" />
+                        {!minimizeLeftSidebar && (
+                          <span className="ml-2">
+                            <Trans>Save as Template</Trans>
+                          </span>
+                        )}
+                      </Button>
+                    }
+                  />
+                )}
 
-                    {!minimizeLeftSidebar && (
-                      <span className="ml-2">
-                        {isDocument ? <Trans>Delete Document</Trans> : <Trans>Delete Template</Trans>}
-                      </span>
-                    )}
-                  </Button>
-                }
-                onDelete={async () => {
-                  await navigate(
-                    envelope.type === EnvelopeType.DOCUMENT
-                      ? relativePath.documentRootPath
-                      : relativePath.templateRootPath,
-                  );
-                }}
-              />
-            )}
-          </div>
+                {allowDownloadPDF && (
+                  <EnvelopeDownloadDialog
+                    envelopeId={envelope.id}
+                    envelopeStatus={envelope.status}
+                    isLegacy={envelope.internalVersion === 1}
+                    envelopeItems={envelope.envelopeItems}
+                    trigger={
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className={cn('w-full', minimizeLeftSidebar ? 'justify-center px-0' : 'justify-start')}
+                        title={t(msg`Download PDF`)}
+                      >
+                        <DownloadCloudIcon className="h-4 w-4" />
+
+                        {!minimizeLeftSidebar && (
+                          <span className="ml-2">
+                            <Trans>Download PDF</Trans>
+                          </span>
+                        )}
+                      </Button>
+                    }
+                  />
+                )}
+
+                {/* Check envelope ID since it can be in embedded create mode. */}
+                {allowDeletion && envelope.id && (
+                  <EnvelopeDeleteDialog
+                    id={envelope.id}
+                    type={envelope.type}
+                    status={envelope.status}
+                    title={envelope.title}
+                    canManageDocument={true}
+                    trigger={
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className={cn('w-full', minimizeLeftSidebar ? 'justify-center px-0' : 'justify-start')}
+                        title={t(msg`Delete Envelope`)}
+                      >
+                        <Trash2Icon className="h-4 w-4" />
+
+                        {!minimizeLeftSidebar && (
+                          <span className="ml-2">
+                            {isDocument ? <Trans>Delete Document</Trans> : <Trans>Delete Template</Trans>}
+                          </span>
+                        )}
+                      </Button>
+                    }
+                    onDelete={async () => {
+                      await navigate(
+                        envelope.type === EnvelopeType.DOCUMENT
+                          ? relativePath.documentRootPath
+                          : relativePath.templateRootPath,
+                      );
+                    }}
+                  />
+                )}
+              </div>
+            </>
+          )}
 
           {/* Footer of left sidebar. */}
           {!editorConfig.embedded && (

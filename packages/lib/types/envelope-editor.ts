@@ -316,12 +316,21 @@ export const ZEditorEnvelopeSchema = EnvelopeSchema.pick({
 
 export type TEditorEnvelope = z.infer<typeof ZEditorEnvelopeSchema>;
 
+export type TEmbeddedDistributeMeta = {
+  emailId?: string | null;
+  emailReplyTo?: string;
+  subject?: string;
+  message?: string;
+  distributionMethod?: 'EMAIL' | 'NONE';
+};
+
 export type EnvelopeEditorConfig = TEnvelopeEditorSettings & {
   embedded?: {
     presignToken: string;
     mode: 'create' | 'edit';
     onCreate?: (envelope: Omit<TEditorEnvelope, 'id'>) => void;
     onUpdate?: (envelope: TEditorEnvelope) => void;
+    onDistribute?: (envelope: TEditorEnvelope, meta: TEmbeddedDistributeMeta) => Promise<void>;
     customBrandingLogo?: boolean;
     user?: {
       email?: string;

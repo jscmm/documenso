@@ -5,7 +5,7 @@ import { verifyEmbeddingPresignToken } from '@documenso/lib/server-only/embeddin
 import { getEditorEnvelopeById } from '@documenso/lib/server-only/envelope/get-editor-envelope-by-id';
 import { getTeamSettings } from '@documenso/lib/server-only/team/get-team-settings';
 import type { TDocumentMetaDateFormat } from '@documenso/lib/types/document-meta';
-import type { TEditorEnvelope } from '@documenso/lib/types/envelope-editor';
+import type { TEditorEnvelope, TEmbeddedDistributeMeta } from '@documenso/lib/types/envelope-editor';
 import {
   type TEmbedEditEnvelopeAuthoring,
   ZEmbedEditEnvelopeAuthoringSchema,
@@ -168,8 +168,10 @@ const EnvelopeEditPage = ({ embedAuthoringOptions }: EnvelopeEditPageProps) => {
 
   const [isUpdatingEnvelope, setIsUpdatingEnvelope] = useState(false);
   const [updatedEnvelope, setUpdatedEnvelope] = useState<{ id: string } | null>(null);
+  const [distributedEnvelope, setDistributedEnvelope] = useState<{ id: string } | null>(null);
 
   const { mutateAsync: updateEmbeddingEnvelope } = trpc.embeddingPresign.updateEmbeddingEnvelope.useMutation();
+  const { mutateAsync: distributeEmbeddingEnvelope } = trpc.embeddingPresign.distributeEmbeddingEnvelope.useMutation();
 
   const buildUpdateEnvelopeRequest = (
     envelope: TEditorEnvelope,
@@ -203,7 +205,7 @@ const EnvelopeEditPage = ({ embedAuthoringOptions }: EnvelopeEditPageProps) => {
       const recipientFields = envelope.fields.filter((f) => f.recipientId === recipient.id);
 
       const fields = recipientFields.map((field) => ({
-        id: field.id,
+        id: field.id > 0 ? field.id : undefined,
         envelopeItemId: field.envelopeItemId,
         page: field.page,
         positionX: Number(field.positionX),
@@ -217,6 +219,7 @@ const EnvelopeEditPage = ({ embedAuthoringOptions }: EnvelopeEditPageProps) => {
       }));
 
       return {
+        id: recipient.id > 0 ? recipient.id : undefined,
         email: recipient.email,
         name: recipient.name,
         role: recipient.role,
@@ -249,6 +252,7 @@ const EnvelopeEditPage = ({ embedAuthoringOptions }: EnvelopeEditPageProps) => {
         signingOrder: envelope.documentMeta.signingOrder ?? undefined,
         allowDictateNextSigner: envelope.documentMeta.allowDictateNextSigner ?? undefined,
         redirectUrl: envelope.documentMeta.redirectUrl ?? undefined,
+        emailReplyTo: envelope.documentMeta.emailReplyTo || undefined,
         typedSignatureEnabled: envelope.documentMeta.typedSignatureEnabled, //
         uploadSignatureEnabled: envelope.documentMeta.uploadSignatureEnabled, //
         drawSignatureEnabled: envelope.documentMeta.drawSignatureEnabled, //
@@ -306,11 +310,43 @@ const EnvelopeEditPage = ({ embedAuthoringOptions }: EnvelopeEditPageProps) => {
     setIsUpdatingEnvelope(false);
   };
 
+  const distributeEmbeddedEnvelope = async (envelope: TEditorEnvelope, meta: TEmbeddedDistributeMeta) => {
+    const { payload, files } = buildUpdateEnvelopeRequest(envelope);
+
+    const formData = new FormData();
+    formData.append('payload', JSON.stringify(payload));
+
+    for (const file of files) {
+      formData.append('files', file);
+    }
+
+    await updateEmbeddingEnvelope(formData);
+
+    await distributeEmbeddingEnvelope({
+      envelopeId: envelope.id,
+      meta,
+    });
+
+    if (window.parent !== window) {
+      window.parent.postMessage(
+        {
+          type: 'envelope-distributed',
+          envelopeId: envelope.id,
+          externalId: envelope.externalId || null,
+        },
+        '*',
+      );
+    }
+
+    setDistributedEnvelope({ id: envelope.id });
+  };
+
   const embedded = useMemo(
     () => ({
       presignToken: token,
       mode: 'edit' as const,
       onUpdate: async (envelope: TEditorEnvelope) => updateEmbeddedEnvelope(envelope),
+      onDistribute: distributeEmbeddedEnvelope,
       customBrandingLogo: Boolean(brandingLogo),
       user: embedAuthoringOptions.user,
     }),
@@ -364,6 +400,22 @@ const EnvelopeEditPage = ({ embedAuthoringOptions }: EnvelopeEditPageProps) => {
               ) : (
                 <Trans>Your document has been updated successfully</Trans>
               )}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {distributedEnvelope && (
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-background">
+          <div className="mx-auto w-full max-w-md text-center">
+            <CheckCircle2Icon className="mx-auto h-16 w-16 text-primary" />
+
+            <h1 className="mt-6 font-bold text-2xl">
+              <Trans>Document Sent</Trans>
+            </h1>
+
+            <p className="mt-2 text-muted-foreground">
+              <Trans>Your document has been sent to recipients for signing.</Trans>
             </p>
           </div>
         </div>
