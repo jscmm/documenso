@@ -548,11 +548,7 @@ export const EnvelopeEditorProvider = ({
     setSearchParams((prev) => {
       const newParams = new URLSearchParams(prev);
 
-      if (step === 'upload') {
-        newParams.delete('step');
-      } else {
-        newParams.set('step', step);
-      }
+      newParams.set('step', step);
 
       return newParams;
     });

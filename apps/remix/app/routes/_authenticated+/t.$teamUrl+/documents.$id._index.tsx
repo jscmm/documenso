@@ -19,7 +19,8 @@ import { msg } from '@lingui/core/macro';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { DocumentStatus } from '@prisma/client';
 import { ChevronLeft, Users2 } from 'lucide-react';
-import { Link } from 'react-router';
+import { useEffect } from 'react';
+import { Link, useNavigate } from 'react-router';
 import { match } from 'ts-pattern';
 
 import { DocumentPageViewButton } from '~/components/general/document/document-page-view-button';
@@ -45,6 +46,7 @@ import type { Route } from './+types/documents.$id._index';
 export default function DocumentPage({ params }: Route.ComponentProps) {
   const { t } = useLingui();
   const { user } = useSession();
+  const navigate = useNavigate();
 
   const team = useCurrentTeam();
 
@@ -71,11 +73,26 @@ export default function DocumentPage({ params }: Route.ComponentProps) {
     },
   );
 
-  if (isLoadingEnvelope) {
+  const shouldRedirectDraftToEditor = Boolean(
+    envelope && envelope.status === DocumentStatus.DRAFT && !envelope.deletedAt && envelope.internalVersion === 2,
+  );
+
+  useEffect(() => {
+    if (!envelope || !shouldRedirectDraftToEditor) {
+      return;
+    }
+
+    const editPath = `${formatDocumentsPath(team.url)}/${envelope.id}/edit`;
+    const hasDocumentsAndRecipients = envelope.envelopeItems.length > 0 && envelope.recipients.length > 0;
+
+    void navigate(hasDocumentsAndRecipients ? `${editPath}?step=addFields` : editPath, { replace: true });
+  }, [envelope, navigate, shouldRedirectDraftToEditor, team.url]);
+
+  if (isLoadingEnvelope || shouldRedirectDraftToEditor) {
     return (
       <div className="flex w-screen flex-col items-center justify-center gap-2 py-64 text-foreground">
         <Spinner />
-        <Trans>Loading</Trans>
+        {shouldRedirectDraftToEditor ? <Trans>Redirecting</Trans> : <Trans>Loading</Trans>}
       </div>
     );
   }
