@@ -59,7 +59,8 @@ export const EnvelopeDistributeDialog = ({
   documentRootPath,
   onDistribute,
 }: EnvelopeDistributeDialogProps) => {
-  const { envelope, syncEnvelope, isAutosaving, autosaveError } = useCurrentEnvelopeEditor();
+  const { envelope, syncEnvelope, flushAutosave, isEmbedded, editorConfig, isAutosaving, autosaveError } =
+    useCurrentEnvelopeEditor();
 
   const { toast } = useToast();
   const { t, i18n } = useLingui();
@@ -156,6 +157,18 @@ export const EnvelopeDistributeDialog = ({
 
   const onFormSubmit = async ({ meta }: TEnvelopeDistributeFormSchema) => {
     try {
+      if (isEmbedded && editorConfig.embedded?.onDistribute) {
+        const latestEnvelope = await flushAutosave();
+
+        await editorConfig.embedded.onDistribute(latestEnvelope, meta);
+
+        await onDistribute?.();
+
+        setIsOpen(false);
+
+        return;
+      }
+
       await distributeEnvelope({ envelopeId: envelope.id, meta });
 
       await onDistribute?.();
@@ -203,7 +216,11 @@ export const EnvelopeDistributeDialog = ({
     setIsSyncing(true);
 
     try {
-      await syncEnvelope();
+      if (isEmbedded) {
+        await flushAutosave();
+      } else {
+        await syncEnvelope();
+      }
     } catch (err) {
       console.error(err);
     }
@@ -212,8 +229,13 @@ export const EnvelopeDistributeDialog = ({
   };
 
   useEffect(() => {
-    // Resync the whole envelope if the envelope is mid saving.
-    if (isOpen && (isAutosaving || autosaveError)) {
+    if (!isOpen) {
+      return;
+    }
+
+    // Flush local edits in embedded mode (where autosave does not hit the server),
+    // or resync the envelope if a normal autosave is still in flight.
+    if (isEmbedded || isAutosaving || autosaveError) {
       void handleSync();
     }
   }, [isOpen]);
