@@ -22,6 +22,39 @@ import type { FieldToRender, RenderFieldElementOptions } from './field-renderer'
 import { calculateFieldPosition } from './field-renderer';
 
 const DEFAULT_TEXT_X_PADDING = 6;
+const COMPACT_LABEL_X_PADDING = 2;
+const COMPACT_LABEL_WIDTH_THRESHOLD = 60;
+const MIN_LABEL_FONT_SIZE = 7;
+
+/**
+ * Scale down a field placeholder label so labels like "Initials" fit inside
+ * narrow boxes instead of clipping mid-word.
+ */
+export const fitLabelFontSize = ({
+  fontSize,
+  naturalWidth,
+  availableWidth,
+  fieldHeight,
+  minFontSize = MIN_LABEL_FONT_SIZE,
+}: {
+  fontSize: number;
+  naturalWidth: number;
+  availableWidth: number;
+  fieldHeight: number;
+  minFontSize?: number;
+}): number => {
+  let sized = fontSize;
+
+  if (naturalWidth > 0 && availableWidth > 0 && naturalWidth > availableWidth) {
+    sized = Math.min(sized, fontSize * (availableWidth / naturalWidth));
+  }
+
+  if (fieldHeight > 0) {
+    sized = Math.min(sized, fieldHeight * 0.75);
+  }
+
+  return Math.max(minFontSize, Math.min(fontSize, Math.floor(sized * 10) / 10));
+};
 
 const upsertFieldText = (field: FieldToRender, options: RenderFieldElementOptions) => {
   const { pageWidth, pageHeight, mode = 'edit', pageLayer, translations } = options;
@@ -112,7 +145,31 @@ const upsertFieldText = (field: FieldToRender, options: RenderFieldElementOption
   // at the field's font size when one is set, otherwise sized to the box.
   const isInitials = field.type === 'INITIALS' && !isLabel && textToRender.length > 0;
   const textFontFamily = isInitials ? getSignatureFontFamily(textToRender) : konvaTextFontFamily;
-  const renderFontSize = isInitials && !fieldMeta?.fontSize ? Math.min(fieldHeight * 0.7, 24) : textFontSize;
+  const textXPadding =
+    isLabel && fieldWidth < COMPACT_LABEL_WIDTH_THRESHOLD ? COMPACT_LABEL_X_PADDING : DEFAULT_TEXT_X_PADDING;
+  const baseWidth = Math.max(1, fieldWidth - textXPadding * 2);
+
+  let renderFontSize = isInitials && !fieldMeta?.fontSize ? Math.min(fieldHeight * 0.7, 24) : textFontSize;
+
+  if (isLabel && textToRender.length > 0) {
+    const probe = new Konva.Text({
+      text: textToRender,
+      fontSize: renderFontSize,
+      fontFamily: textFontFamily,
+      fontStyle: textFontStyle,
+      lineHeight: textLineHeight,
+      letterSpacing: textLetterSpacing,
+    });
+    const naturalWidth = probe.width();
+    probe.destroy();
+
+    renderFontSize = fitLabelFontSize({
+      fontSize: renderFontSize,
+      naturalWidth,
+      availableWidth: baseWidth,
+      fieldHeight,
+    });
+  }
 
   const overflowLayout = calculateOverflowLayout({
     overflowMode: resolveFieldOverflowMode(fieldMeta),
@@ -125,9 +182,9 @@ const upsertFieldText = (field: FieldToRender, options: RenderFieldElementOption
     letterSpacing: textLetterSpacing,
     textAlign,
     verticalAlign: textVerticalAlign,
-    baseX: textX + DEFAULT_TEXT_X_PADDING,
+    baseX: textX + textXPadding,
     baseY: textY,
-    baseWidth: fieldWidth - DEFAULT_TEXT_X_PADDING * 2,
+    baseWidth,
     baseHeight: fieldHeight,
     groupX: fieldX,
     groupY: fieldY,
@@ -142,6 +199,7 @@ const upsertFieldText = (field: FieldToRender, options: RenderFieldElementOption
     y: overflowLayout.y,
     verticalAlign: overflowLayout.verticalAlign,
     wrap: overflowLayout.wrap,
+    ellipsis: isLabel,
     text: textToRender,
     fontSize: renderFontSize,
     align: overflowLayout.textAlign,

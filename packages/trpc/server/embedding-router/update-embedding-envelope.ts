@@ -19,6 +19,7 @@ import pMap from 'p-map';
 import { match } from 'ts-pattern';
 
 import { procedure } from '../trpc';
+import { resolveEmbeddingActorUserId } from './resolve-embedding-actor';
 import {
   ZUpdateEmbeddingEnvelopeRequestSchema,
   ZUpdateEmbeddingEnvelopeResponseSchema,
@@ -309,9 +310,15 @@ export const updateEmbeddingEnvelopeRoute = procedure
       );
     }
 
+    const actorUserId = await resolveEmbeddingActorUserId({
+      ownerUserId: envelope.userId,
+      apiTokenUserId: apiToken.userId,
+      teamId: apiToken.teamId,
+    });
+
     // Step 2: Update the general envelope data and meta.
     await updateEnvelope({
-      userId: apiToken.userId,
+      userId: actorUserId,
       teamId: apiToken.teamId,
       id: {
         type: 'envelopeId',
@@ -338,7 +345,7 @@ export const updateEmbeddingEnvelopeRoute = procedure
     const { recipients: updatedRecipients } = await match(envelope.type)
       .with(EnvelopeType.DOCUMENT, async () =>
         setDocumentRecipients({
-          userId: apiToken.userId,
+          userId: actorUserId,
           teamId: apiToken.teamId,
           id: {
             type: 'envelopeId',
@@ -358,7 +365,7 @@ export const updateEmbeddingEnvelopeRoute = procedure
       )
       .with(EnvelopeType.TEMPLATE, async () =>
         setTemplateRecipients({
-          userId: apiToken.userId,
+          userId: actorUserId,
           teamId: apiToken.teamId,
           id: {
             type: 'envelopeId',
@@ -411,7 +418,7 @@ export const updateEmbeddingEnvelopeRoute = procedure
     await match(envelope.type)
       .with(EnvelopeType.DOCUMENT, async () =>
         setFieldsForDocument({
-          userId: apiToken.userId,
+          userId: actorUserId,
           teamId: apiToken.teamId,
           id: {
             type: 'envelopeId',
@@ -430,7 +437,7 @@ export const updateEmbeddingEnvelopeRoute = procedure
       )
       .with(EnvelopeType.TEMPLATE, async () =>
         setFieldsForTemplate({
-          userId: apiToken.userId,
+          userId: actorUserId,
           teamId: apiToken.teamId,
           id: {
             type: 'envelopeId',

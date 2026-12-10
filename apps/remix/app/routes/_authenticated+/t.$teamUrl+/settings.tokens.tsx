@@ -96,7 +96,7 @@ export default function ApiTokensPage() {
   }, []);
 
   return (
-    <div>
+    <div className="min-w-0">
       <SettingsHeader
         hideDivider
         title={<Trans>API Tokens</Trans>}
@@ -131,6 +131,7 @@ export default function ApiTokensPage() {
         </Alert>
       ) : (
         <DataTable
+          className="overflow-x-auto"
           columns={columns}
           data={tokens ?? []}
           perPage={0}
