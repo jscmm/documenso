@@ -12,6 +12,7 @@ import {
   ZDistributeEmbeddingEnvelopeRequestSchema,
   ZDistributeEmbeddingEnvelopeResponseSchema,
 } from './distribute-embedding-envelope.types';
+import { resolveEmbeddingActorUserId } from './resolve-embedding-actor';
 
 export const distributeEmbeddingEnvelopeRoute = procedure
   .input(ZDistributeEmbeddingEnvelopeRequestSchema)
@@ -55,6 +56,7 @@ export const distributeEmbeddingEnvelopeRoute = procedure
       select: {
         id: true,
         status: true,
+        userId: true,
       },
     });
 
@@ -70,9 +72,15 @@ export const distributeEmbeddingEnvelopeRoute = procedure
       });
     }
 
+    const actorUserId = await resolveEmbeddingActorUserId({
+      ownerUserId: existingEnvelope.userId,
+      apiTokenUserId: apiToken.userId,
+      teamId: apiToken.teamId,
+    });
+
     if (Object.values(meta).some((value) => value !== undefined)) {
       await updateDocumentMeta({
-        userId: apiToken.userId,
+        userId: actorUserId,
         teamId: apiToken.teamId,
         id: {
           type: 'envelopeId',
@@ -93,7 +101,7 @@ export const distributeEmbeddingEnvelopeRoute = procedure
     }
 
     const envelope = await sendDocument({
-      userId: apiToken.userId,
+      userId: actorUserId,
       id: {
         type: 'envelopeId',
         id: envelopeId,

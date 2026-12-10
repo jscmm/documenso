@@ -10,6 +10,7 @@ import { getRecipientByToken } from '@documenso/lib/server-only/recipient/get-re
 import { getRecipientSignatures } from '@documenso/lib/server-only/recipient/get-recipient-signatures';
 import { getUserByEmail } from '@documenso/lib/server-only/user/get-user-by-email';
 import { isDocumentCompleted } from '@documenso/lib/utils/document';
+import { prisma } from '@documenso/prisma';
 import { trpc } from '@documenso/trpc/react';
 import { SigningCard3D } from '@documenso/ui/components/signing-card';
 import { cn } from '@documenso/ui/lib/utils';
@@ -17,7 +18,7 @@ import { Badge } from '@documenso/ui/primitives/badge';
 import { Button } from '@documenso/ui/primitives/button';
 import { useLingui } from '@lingui/react';
 import { Trans } from '@lingui/react/macro';
-import { DocumentStatus, FieldType, RecipientRole } from '@prisma/client';
+import { DocumentStatus, FieldType, RecipientRole, SigningStatus } from '@prisma/client';
 import { CheckCircle2, Clock8, DownloadIcon, Loader2 } from 'lucide-react';
 import { Link } from 'react-router';
 import { match } from 'ts-pattern';
@@ -74,10 +75,27 @@ export async function loader({ params, request }: Route.LoaderArgs) {
     } as const;
   }
 
-  const signatures = await getRecipientSignatures({ recipientId: recipient.id });
-  const isExistingUser = await getUserByEmail({ email: recipient.email })
-    .then((u) => !!u)
-    .catch(() => false);
+  const [signatures, isExistingUser, remainingSignersCount] = await Promise.all([
+    getRecipientSignatures({ recipientId: recipient.id }),
+    getUserByEmail({ email: recipient.email })
+      .then((u) => !!u)
+      .catch(() => false),
+    document.status === DocumentStatus.PENDING
+      ? prisma.recipient.count({
+          where: {
+            envelopeId: document.envelopeId,
+            role: { not: RecipientRole.CC },
+            signingStatus: { not: SigningStatus.SIGNED },
+          },
+        })
+      : Promise.resolve(0),
+  ]);
+
+  const initialSigningStatus = match(document.status)
+    .with(DocumentStatus.COMPLETED, () => 'COMPLETED' as const)
+    .with(DocumentStatus.REJECTED, () => 'REJECTED' as const)
+    .with(DocumentStatus.PENDING, () => (remainingSignersCount === 0 ? ('PROCESSING' as const) : ('PENDING' as const)))
+    .otherwise(() => 'PENDING' as const);
 
   const recipientName =
     recipient.name || fields.find((field) => field.type === FieldType.NAME)?.customText || recipient.email;
@@ -98,6 +116,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
     recipient,
     returnToHomePath,
     branding,
+    initialSigningStatus,
   };
 }
 
@@ -118,25 +137,26 @@ export default function CompletedSigningPage({ loaderData }: Route.ComponentProp
     recipientEmail,
     returnToHomePath,
     branding,
+    initialSigningStatus,
   } = loaderData;
 
-  // Poll signing status every few seconds
+  // Poll signing status until the document reaches a terminal state.
   const { data: signingStatusData } = trpc.envelope.signingStatus.useQuery(
     {
       token: recipient?.token || '',
     },
     {
-      refetchInterval: 3000,
-      initialData: match(document?.status)
-        .with(DocumentStatus.COMPLETED, () => ({ status: 'COMPLETED' }) as const)
-        .with(DocumentStatus.REJECTED, () => ({ status: 'REJECTED' }) as const)
-        .with(DocumentStatus.PENDING, () => ({ status: 'PENDING' }) as const)
-        .otherwise(() => ({ status: 'PENDING' }) as const),
+      refetchInterval: (query) => {
+        const current = query.state.data?.status;
+        return current === 'COMPLETED' || current === 'REJECTED' ? false : 3000;
+      },
+      initialData: { status: initialSigningStatus ?? 'PENDING' },
     },
   );
 
   // Use signing status from query if available, otherwise fall back to document status
-  const signingStatus = signingStatusData?.status ?? 'PENDING';
+  const signingStatus = signingStatusData?.status ?? initialSigningStatus ?? 'PENDING';
+  const documentCompleted = signingStatus === 'COMPLETED' || (document ? isDocumentCompleted(document) : false);
 
   if (!isDocumentAccessValid) {
     return (
@@ -247,12 +267,12 @@ export default function CompletedSigningPage({ loaderData }: Route.ComponentProp
                 </p>
               ))}
 
-            {(isDocumentCompleted(document) || user) && (
+            {(documentCompleted || user) && (
               <div className="mt-8 flex w-full max-w-xs flex-col items-stretch gap-4 md:w-auto md:max-w-none md:flex-row md:items-center">
-                {isDocumentCompleted(document) && (
+                {documentCompleted && (
                   <EnvelopeDownloadDialog
                     envelopeId={document.envelopeId}
-                    envelopeStatus={document.status}
+                    envelopeStatus={documentCompleted ? DocumentStatus.COMPLETED : document.status}
                     envelopeItems={document.envelopeItems}
                     token={recipient?.token}
                     trigger={
