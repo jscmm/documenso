@@ -1,12 +1,30 @@
 import { DEFAULT_RECT_BACKGROUND, getRecipientColorStyles } from '@documenso/ui/lib/recipient-colors';
 import Konva from 'konva';
 
-import type { FieldToRender, RenderFieldElementOptions } from './field-renderer';
+import { isRequiredField } from '../../utils/advanced-fields-helpers';
+import type { FieldRenderMode, FieldToRender, RenderFieldElementOptions } from './field-renderer';
 import { calculateFieldPosition } from './field-renderer';
 
 export const konvaTextFontFamily =
   '"Noto Sans", "Noto Sans Japanese", "Noto Sans Chinese", "Noto Sans Korean", sans-serif';
 export const konvaTextFill = 'black';
+export const OPTIONAL_FIELD_BORDER_DASH = [4, 3];
+
+/**
+ * Returns a dashed border pattern for unfilled optional fields so signers and
+ * editors can distinguish optional fields (such as optional initials) from
+ * required ones at a glance.
+ */
+export const getFieldBorderDash = (
+  field: Pick<FieldToRender, 'type' | 'fieldMeta' | 'inserted'>,
+  mode: FieldRenderMode,
+): number[] => {
+  if (mode === 'export' || field.inserted || field.fieldMeta?.readOnly) {
+    return [];
+  }
+
+  return isRequiredField(field) ? [] : OPTIONAL_FIELD_BORDER_DASH;
+};
 
 export const upsertFieldGroup = (field: FieldToRender, options: RenderFieldElementOptions): Konva.Group => {
   const { pageWidth, pageHeight, pageLayer, editable, scale } = options;
@@ -60,6 +78,7 @@ export const upsertFieldRect = (field: FieldToRender, options: RenderFieldElemen
     fill: fieldCanvasStyle?.backgroundColor ?? DEFAULT_RECT_BACKGROUND,
     stroke: fieldCanvasStyle?.borderColor ?? (color ? getRecipientColorStyles(color).baseRing : '#e5e7eb'),
     strokeWidth: fieldCanvasStyle?.borderWidth ?? 2,
+    dash: getFieldBorderDash(field, mode),
     cornerRadius: fieldCanvasStyle?.borderRadius ?? 2,
     strokeScaleEnabled: false,
     visible: mode !== 'export',
