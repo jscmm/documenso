@@ -184,6 +184,36 @@ export const isSignupEnabledForProvider = (provider: 'email' | 'google' | 'micro
   return env(flagMap[provider]) !== 'true';
 };
 
+/**
+ * Hide the public `/signup` page and links to it while leaving provider-level
+ * account creation (such as first-time SSO sign-in from `/signin`) intact.
+ */
+export const isSignupPageDisabled = (): boolean => {
+  return env('NEXT_PUBLIC_DISABLE_SIGNUP_PAGE') === 'true';
+};
+
+/**
+ * Check whether the public `/signup` page should be exposed.
+ */
+export const isSignupPageEnabled = (
+  sso: { google?: boolean; microsoft?: boolean; oidc?: boolean } = {
+    google: IS_GOOGLE_SSO_ENABLED,
+    microsoft: IS_MICROSOFT_SSO_ENABLED,
+    oidc: IS_OIDC_SSO_ENABLED,
+  },
+): boolean => {
+  if (isSignupPageDisabled()) {
+    return false;
+  }
+
+  return (
+    isSignupEnabledForProvider('email') ||
+    Boolean(sso.google && isSignupEnabledForProvider('google')) ||
+    Boolean(sso.microsoft && isSignupEnabledForProvider('microsoft')) ||
+    Boolean(sso.oidc && isSignupEnabledForProvider('oidc'))
+  );
+};
+
 export const isSigninDisabledGlobally = (): boolean => {
   return env('NEXT_PUBLIC_DISABLE_SIGNIN') === 'true';
 };

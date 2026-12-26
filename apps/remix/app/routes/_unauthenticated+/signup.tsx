@@ -3,6 +3,7 @@ import {
   IS_MICROSOFT_SSO_ENABLED,
   IS_OIDC_SSO_ENABLED,
   isSignupEnabledForProvider,
+  isSignupPageDisabled,
 } from '@documenso/lib/constants/auth';
 import { isValidReturnTo, normalizeReturnTo } from '@documenso/lib/utils/is-valid-return-to';
 import { msg } from '@lingui/core/macro';
@@ -18,6 +19,10 @@ export function meta() {
 }
 
 export function loader({ request }: Route.LoaderArgs) {
+  if (isSignupPageDisabled()) {
+    throw redirect('/signin');
+  }
+
   const isEmailPasswordSignupEnabled = isSignupEnabledForProvider('email');
   const isGoogleSignupEnabled = IS_GOOGLE_SSO_ENABLED && isSignupEnabledForProvider('google');
   const isMicrosoftSignupEnabled = IS_MICROSOFT_SSO_ENABLED && isSignupEnabledForProvider('microsoft');
