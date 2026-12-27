@@ -2,6 +2,7 @@ import { authClient } from '@documenso/auth/client';
 import { useIsFramed } from '@documenso/lib/client-only/hooks/use-is-framed';
 import { useOptionalSession } from '@documenso/lib/client-only/providers/session';
 import { formatPath } from '@documenso/lib/constants/app';
+import { isSignupPageDisabled } from '@documenso/lib/constants/auth';
 import { Button } from '@documenso/ui/primitives/button';
 import { useToast } from '@documenso/ui/primitives/use-toast';
 import { msg } from '@lingui/core/macro';
@@ -26,6 +27,8 @@ export const DocumentSigningAuthPageView = ({ email, emailHasAccount }: Document
 
   const [isSigningOut, setIsSigningOut] = useState(false);
 
+  const showSignup = !emailHasAccount && !isSignupPageDisabled();
+
   const mismatchedUserEmail =
     sessionData?.user && email && sessionData.user.email !== email ? sessionData.user.email : undefined;
 
@@ -36,7 +39,7 @@ export const DocumentSigningAuthPageView = ({ email, emailHasAccount }: Document
       let redirectPath = formatPath('/signin');
 
       if (email) {
-        redirectPath = emailHasAccount ? formatPath(`/signin#email=${email}`) : formatPath(`/signup#email=${email}`);
+        redirectPath = showSignup ? formatPath(`/signup#email=${email}`) : formatPath(`/signin#email=${email}`);
       }
 
       await authClient.signOut({
@@ -85,7 +88,7 @@ export const DocumentSigningAuthPageView = ({ email, emailHasAccount }: Document
             onClick={async () => handleChangeAccount(email)}
             loading={isSigningOut}
           >
-            {emailHasAccount ? <Trans>Login</Trans> : <Trans>Sign up</Trans>}
+            {showSignup ? <Trans>Sign up</Trans> : <Trans>Login</Trans>}
           </Button>
         )}
       </div>
