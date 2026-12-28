@@ -1,3 +1,5 @@
+import { HIDE_POWERED_BY } from '@documenso/lib/constants/app';
+import { isSignupPageDisabled } from '@documenso/lib/constants/auth';
 import { env } from '@documenso/lib/utils/env';
 import { Trans } from '@lingui/react/macro';
 
@@ -37,41 +39,49 @@ export const TemplateDocumentSelfSigned = ({ documentName, assetBaseUrl }: Templ
           <Trans>You have signed “{documentName}”</Trans>
         </Text>
 
-        <Text className="mx-auto mt-1 mb-6 max-w-[80%] text-center text-base text-muted-foreground">
-          <Trans>
-            Create a{' '}
-            <Link href={signUpUrl} target="_blank" className="whitespace-nowrap text-primary hover:text-primary">
-              free account
-            </Link>{' '}
-            to access your signed documents at any time.
-          </Trans>
-        </Text>
+        {!isSignupPageDisabled() && (
+          <Text className="mx-auto mt-1 mb-6 max-w-[80%] text-center text-base text-muted-foreground">
+            <Trans>
+              Create a{' '}
+              <Link href={signUpUrl} target="_blank" className="whitespace-nowrap text-primary hover:text-primary">
+                free account
+              </Link>{' '}
+              to access your signed documents at any time.
+            </Trans>
+          </Text>
+        )}
 
-        <Section className="mt-8 mb-6 text-center">
-          <Button
-            href={signUpUrl}
-            className="mr-4 rounded-lg border border-border border-solid px-4 py-2 text-center font-medium text-foreground text-sm no-underline"
-          >
-            <Img
-              src={getEmailAssetUrl(assetBaseUrl, 'static/user-plus.png')}
-              className="mr-2 mb-0.5 inline h-5 w-5 align-middle"
-              alt=""
-            />
-            <Trans>Create account</Trans>
-          </Button>
+        {(!isSignupPageDisabled() || !HIDE_POWERED_BY()) && (
+          <Section className="mt-8 mb-6 text-center">
+            {!isSignupPageDisabled() && (
+              <Button
+                href={signUpUrl}
+                className="mr-4 rounded-lg border border-border border-solid px-4 py-2 text-center font-medium text-foreground text-sm no-underline"
+              >
+                <Img
+                  src={getEmailAssetUrl(assetBaseUrl, 'static/user-plus.png')}
+                  className="mr-2 mb-0.5 inline h-5 w-5 align-middle"
+                  alt=""
+                />
+                <Trans>Create account</Trans>
+              </Button>
+            )}
 
-          <Button
-            className="rounded-lg border border-border border-solid px-4 py-2 text-center font-medium text-foreground text-sm no-underline"
-            href="https://documenso.com/pricing"
-          >
-            <Img
-              src={getEmailAssetUrl(assetBaseUrl, 'static/review.png')}
-              className="mr-2 mb-0.5 inline h-5 w-5 align-middle"
-              alt=""
-            />
-            <Trans>View plans</Trans>
-          </Button>
-        </Section>
+            {!HIDE_POWERED_BY() && (
+              <Button
+                className="rounded-lg border border-border border-solid px-4 py-2 text-center font-medium text-foreground text-sm no-underline"
+                href="https://documenso.com/pricing"
+              >
+                <Img
+                  src={getEmailAssetUrl(assetBaseUrl, 'static/review.png')}
+                  className="mr-2 mb-0.5 inline h-5 w-5 align-middle"
+                  alt=""
+                />
+                <Trans>View plans</Trans>
+              </Button>
+            )}
+          </Section>
+        )}
       </Section>
     </>
   );

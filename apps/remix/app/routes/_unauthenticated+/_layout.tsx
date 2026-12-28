@@ -25,7 +25,7 @@ export default function Layout() {
       </div>
 
       <footer className="z-10 mt-8 w-full">
-        <PublicLegalLinks />
+        <PublicLegalLinks showSourceCode />
       </footer>
     </main>
   );

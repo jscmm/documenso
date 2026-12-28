@@ -1,5 +1,6 @@
 import type { EnvelopeEditorStep } from '@documenso/lib/client-only/providers/envelope-editor-provider';
 import { useCurrentEnvelopeEditor } from '@documenso/lib/client-only/providers/envelope-editor-provider';
+import { SOURCE_CODE_URL } from '@documenso/lib/constants/app';
 import { mapSecondaryIdToTemplateId } from '@documenso/lib/utils/envelope';
 import { cn } from '@documenso/ui/lib/utils';
 import { Button } from '@documenso/ui/primitives/button';
@@ -12,6 +13,7 @@ import { EnvelopeType } from '@prisma/client';
 import { motion } from 'framer-motion';
 import {
   ArrowLeftIcon,
+  Code2Icon,
   CopyPlusIcon,
   DownloadCloudIcon,
   EyeIcon,
@@ -491,12 +493,12 @@ export const EnvelopeEditor = () => {
           )}
 
           {/* Footer of left sidebar. */}
-          {!editorConfig.embedded && (
-            <div
-              className={cn('mt-auto px-4', {
-                'px-2': minimizeLeftSidebar,
-              })}
-            >
+          <div
+            className={cn('mt-auto space-y-2 px-4', {
+              'px-2': minimizeLeftSidebar,
+            })}
+          >
+            {!editorConfig.embedded && (
               <Button
                 variant="ghost"
                 className={cn('w-full', minimizeLeftSidebar ? 'justify-center px-0' : 'justify-start')}
@@ -514,8 +516,22 @@ export const EnvelopeEditor = () => {
                   )}
                 </Link>
               </Button>
-            </div>
-          )}
+            )}
+
+            <a
+              href={SOURCE_CODE_URL()}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={t`Source code`}
+              aria-label={t`Source code`}
+              className={cn(
+                'flex items-center text-muted-foreground text-xs duration-200 hover:text-foreground hover:underline',
+                minimizeLeftSidebar ? 'justify-center py-1' : 'px-3 py-1',
+              )}
+            >
+              {minimizeLeftSidebar ? <Code2Icon className="h-4 w-4" /> : <Trans>Source code</Trans>}
+            </a>
+          </div>
         </div>
 
         {/* Main Content - Changes based on current step */}
