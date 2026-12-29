@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   APP_COMPANY_DETAILS,
@@ -9,9 +9,34 @@ import {
   getSupportEmail,
   HIDE_POWERED_BY,
   IS_CUSTOM_APP_BRANDING,
+  NEXT_PRIVATE_SIGNING_REASON,
   resolveBrandingAssetUrl,
   SOURCE_CODE_URL,
 } from './app';
+
+describe('NEXT_PRIVATE_SIGNING_REASON', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('defaults to the Documenso signing reason', () => {
+    vi.stubEnv('NEXT_PRIVATE_SIGNING_REASON', undefined);
+
+    expect(NEXT_PRIVATE_SIGNING_REASON()).toBe('Signed by Documenso');
+  });
+
+  it('uses the default for an empty signing reason', () => {
+    vi.stubEnv('NEXT_PRIVATE_SIGNING_REASON', '');
+
+    expect(NEXT_PRIVATE_SIGNING_REASON()).toBe('Signed by Documenso');
+  });
+
+  it('uses the configured signing reason verbatim', () => {
+    vi.stubEnv('NEXT_PRIVATE_SIGNING_REASON', 'Signed by Objective');
+
+    expect(NEXT_PRIVATE_SIGNING_REASON()).toBe('Signed by Objective');
+  });
+});
 
 const BRANDING_ENV_KEYS = [
   'NEXT_PUBLIC_WEBAPP_URL',
