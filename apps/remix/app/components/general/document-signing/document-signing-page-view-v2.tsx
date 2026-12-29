@@ -1,5 +1,5 @@
 import { useCurrentEnvelopeRender } from '@documenso/lib/client-only/providers/envelope-render-provider';
-import { SOURCE_CODE_URL } from '@documenso/lib/constants/app';
+import { HIDE_POWERED_BY, SOURCE_CODE_URL } from '@documenso/lib/constants/app';
 import { PDF_VIEWER_ERROR_MESSAGES } from '@documenso/lib/constants/pdf-viewer-i18n';
 import { Plural, Trans } from '@lingui/react/macro';
 import { RecipientRole } from '@prisma/client';
@@ -141,7 +141,7 @@ export const DocumentSigningPageViewV2 = () => {
                 <DocumentSigningMobileWidget />
               </div>
 
-              {!hidePoweredBy && (
+              {!hidePoweredBy && !HIDE_POWERED_BY() && (
                 <a
                   href="https://documenso.com"
                   target="_blank"

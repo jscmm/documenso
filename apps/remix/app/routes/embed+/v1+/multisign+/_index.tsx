@@ -1,5 +1,5 @@
 import { getOptionalSession } from '@documenso/auth/server/lib/utils/get-session';
-import { IS_INSTANCE_CSC_MODE } from '@documenso/lib/constants/app';
+import { HIDE_POWERED_BY, IS_INSTANCE_CSC_MODE } from '@documenso/lib/constants/app';
 import { captureServerEvent } from '@documenso/lib/server-only/analytics/capture-server-event';
 import { getDocumentAndSenderByToken } from '@documenso/lib/server-only/document/get-document-by-token';
 import { getOrganisationClaimByTeamId } from '@documenso/lib/server-only/organisation/get-organisation-claims';
@@ -315,7 +315,7 @@ export default function MultisignPage() {
           </DocumentSigningAuthProvider>
         </DocumentSigningProvider>
 
-        {!hidePoweredBy && (
+        {!hidePoweredBy && !HIDE_POWERED_BY() && (
           <div className="fixed bottom-0 left-0 z-40 rounded-tr bg-primary px-2 py-1 font-medium text-primary-foreground text-xs opacity-60 hover:opacity-100">
             <span>
               <Trans>Powered by</Trans>
@@ -332,7 +332,7 @@ export default function MultisignPage() {
     <div className="p-4">
       <MultiSignDocumentList envelopes={envelopes} onDocumentSelect={onSelectDocument} />
 
-      {!hidePoweredBy && (
+      {!hidePoweredBy && !HIDE_POWERED_BY() && (
         <div className="fixed bottom-0 left-0 z-40 rounded-tr bg-primary px-2 py-1 font-medium text-primary-foreground text-xs opacity-60 hover:opacity-100">
           <span>
             <Trans>Powered by</Trans>

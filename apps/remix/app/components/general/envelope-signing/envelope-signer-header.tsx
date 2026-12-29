@@ -165,7 +165,7 @@ const SignerActionsMenu = () => {
           />
         )}
 
-        {!isEmbedSigning && <PublicLegalLinksDropdownMenuItems />}
+        <PublicLegalLinksDropdownMenuItems includeLegalLinks={!isEmbedSigning} />
       </DropdownMenuContent>
     </DropdownMenu>
   );

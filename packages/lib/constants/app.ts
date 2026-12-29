@@ -72,7 +72,39 @@ export const IS_DOCUMENSO_CLOUD = () => env('NEXT_PUBLIC_IS_DOCUMENSO_CLOUD') ==
 export const API_V2_BETA_URL = '/api/v2-beta';
 export const API_V2_URL = '/api/v2';
 
-export const SUPPORT_EMAIL = env('NEXT_PUBLIC_SUPPORT_EMAIL') ?? 'support@documenso.com';
+export const getSupportEmail = () => env('NEXT_PUBLIC_SUPPORT_EMAIL')?.trim() || 'support@documenso.com';
+
+export const SUPPORT_EMAIL = getSupportEmail();
+
+/**
+ * Display name for the running instance. Self-hosted deployments can override
+ * this (alongside logo and company details) without changing upstream code.
+ */
+export const APP_NAME = () => env('NEXT_PUBLIC_APP_NAME')?.trim() || 'Documenso';
+
+export const IS_CUSTOM_APP_BRANDING = () => APP_NAME() !== 'Documenso';
+
+export const APP_DESCRIPTION = () => env('NEXT_PUBLIC_APP_DESCRIPTION')?.trim() || undefined;
+
+export const BRANDING_LOGO_URL = () => env('NEXT_PUBLIC_BRANDING_LOGO_URL')?.trim() || undefined;
+
+export const BRANDING_ICON_URL = () => env('NEXT_PUBLIC_BRANDING_ICON_URL')?.trim() || undefined;
+
+export const APP_COMPANY_DETAILS = () => env('NEXT_PUBLIC_APP_COMPANY_DETAILS')?.trim() || undefined;
+
+export const HIDE_POWERED_BY = () => env('NEXT_PUBLIC_HIDE_POWERED_BY') === 'true' || IS_CUSTOM_APP_BRANDING();
+
+export const resolveBrandingAssetUrl = (assetUrl: string | undefined): string | undefined => {
+  if (!assetUrl) {
+    return undefined;
+  }
+
+  if (/^https?:\/\//i.test(assetUrl)) {
+    return assetUrl;
+  }
+
+  return formatPath(assetUrl.startsWith('/') ? assetUrl : `/${assetUrl}`);
+};
 
 /**
  * Where the source code of the running instance can be obtained. Deployments

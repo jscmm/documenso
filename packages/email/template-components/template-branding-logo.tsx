@@ -1,3 +1,5 @@
+import { APP_NAME, BRANDING_LOGO_URL } from '@documenso/lib/constants/app';
+
 import { Img, Link } from '../components';
 import { useBranding } from '../providers/branding';
 import { getEmailAssetUrl } from '../utils/asset-url';
@@ -13,7 +15,7 @@ export type TemplateBrandingLogoProps = {
  *
  * - When custom branding is enabled with a logo, the branding logo is shown.
  *   If a safe (http/https) Brand Website is configured, the logo links to it.
- * - Otherwise the Documenso logo is shown.
+ * - Otherwise the instance branding logo (or default static/logo.png) is shown.
  */
 export const TemplateBrandingLogo = ({ assetBaseUrl, className = 'mb-4 h-6' }: TemplateBrandingLogoProps) => {
   const branding = useBranding();
@@ -21,9 +23,14 @@ export const TemplateBrandingLogo = ({ assetBaseUrl, className = 'mb-4 h-6' }: T
   const hasCustomBrandingLogo = branding.brandingEnabled && Boolean(branding.brandingLogo);
 
   if (!hasCustomBrandingLogo) {
-    const documensoLogoUrl = getEmailAssetUrl(assetBaseUrl, 'static/logo.png');
+    const configuredLogoUrl = BRANDING_LOGO_URL();
+    const fallbackLogoUrl = configuredLogoUrl
+      ? /^https?:\/\//i.test(configuredLogoUrl)
+        ? configuredLogoUrl
+        : getEmailAssetUrl(assetBaseUrl, configuredLogoUrl)
+      : getEmailAssetUrl(assetBaseUrl, 'static/logo.png');
 
-    return <Img src={documensoLogoUrl} alt="Documenso Logo" className={className} />;
+    return <Img src={fallbackLogoUrl} alt={`${APP_NAME()} Logo`} className={className} />;
   }
 
   const brandingLogo = <Img src={branding.brandingLogo} alt="Branding Logo" className={className} />;
